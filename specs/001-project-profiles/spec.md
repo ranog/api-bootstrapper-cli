@@ -8,6 +8,16 @@
 
 **Input**: User description: "Introduce a versioned project profile contract, preserve the current init behavior as the default fastapi-postgres-api profile, allow explicit profile selection and listing, and fail safely for invalid profiles."
 
+## Clarifications
+
+### Session 2026-12-13
+
+- Q: Quando uma inicialização com profile válido falhar depois de já criar alguns artefatos, qual comportamento devemos garantir? → A: Preservar artefatos criados com segurança, informar a falha e permitir retomada idempotente.
+- Q: O que deve acontecer quando `--list-profiles` for usado junto com opções de inicialização? → A: A listagem prevalece, ignora opções de inicialização e termina sem efeitos colaterais.
+- Q: Quando um projeto for gerado, ele deve registrar qual profile e versão foram usados? → A: Registrar identificador e versão, detectar diferenças futuras e nunca migrar automaticamente.
+- Q: Qual regra de versionamento deve ser usada pelos profiles? → A: Versionamento semântico `MAJOR.MINOR.PATCH`.
+- Q: Depois de exibir o resumo do profile, o comando `init` deve aguardar confirmação? → A: Exibir o resumo e continuar automaticamente.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Initialize with a project profile (Priority: P1)
@@ -34,6 +44,12 @@ produce equivalent project capabilities and complete successfully.
 4. **Given** a project created by the current `init` behavior, **When** the profile
    feature is introduced, **Then** existing command usage remains valid and produces
    the same user-visible capabilities.
+5. **Given** successful initialization with a profile, **When** the developer inspects
+   the project, **Then** the profile identifier and exact version used are available
+   as project metadata.
+6. **Given** a valid initialization request, **When** the selected profile summary is
+   displayed, **Then** initialization continues without requiring interactive
+   confirmation.
 
 ---
 
@@ -58,6 +74,9 @@ must not create or modify project files.
    **Then** no target content is created, changed or removed.
 3. **Given** the initial release of this feature, **When** profiles are listed,
    **Then** `fastapi-postgres-api` is identified as the default.
+4. **Given** profile listing together with initialization-only options, **When** the
+   command runs, **Then** all profiles are listed, initialization options are ignored
+   and the command exits successfully without modifying a target.
 
 ---
 
@@ -87,17 +106,26 @@ creating files, while the repeat must preserve existing content.
    artifacts can be created safely.
 4. **Given** an existing user-owned file at a generated path, **When** initialization
    runs, **Then** the file is not overwritten without explicit user intent.
+5. **Given** a valid profile that fails after creating some artifacts, **When** the
+   developer corrects the reported cause and repeats initialization, **Then** safe
+   artifacts are preserved and the operation resumes by creating what is missing.
+6. **Given** a project generated with an older version of a profile, **When** a newer
+   CLI initializes the same target, **Then** the version difference is reported and
+   no automatic migration or overwrite occurs.
 
 ### Edge Cases
 
 - The profile identifier differs only by letter case or surrounding whitespace.
-- Profile listing is requested together with initialization options.
+- Profile listing is requested together with initialization options; listing takes
+  precedence and remains side-effect free.
 - The target directory does not exist yet.
 - The target contains only some of the artifacts expected by the profile.
 - A generated directory exists where the profile expects to create a file, or a
   file exists where it expects a directory.
-- Initialization fails after environment prerequisites are checked but before all
-  profile artifacts are generated.
+- Initialization fails after some safe artifacts are generated; completed artifacts
+  remain intact, the failed step is reported and a repeated run can resume.
+- The installed profile version differs from the version recorded in an existing
+  project; the difference is reported without automatic migration.
 - The selected environment manager is unavailable.
 
 ## Requirements *(mandatory)*
@@ -115,10 +143,11 @@ creating files, while the repeat must preserve existing content.
   `--profile`.
 - **FR-006**: Developers MUST be able to request `--list-profiles` without supplying
   inputs required only for project creation.
-- **FR-007**: Listing profiles MUST be side-effect free and MUST identify the
-  default profile.
+- **FR-007**: Listing profiles MUST be a terminal, side-effect-free action that
+  identifies the default profile and is not altered by initialization-only options.
 - **FR-008**: Before project changes begin, initialization MUST display the selected
-  profile and a concise summary of what it will provide.
+  profile and a concise summary of what it will provide, then continue without
+  requiring interactive confirmation.
 - **FR-009**: The `fastapi-postgres-api` profile MUST preserve the current generated
   project capabilities: runnable API, local PostgreSQL service, database migration
   foundation, container configuration, environment example, development commands,
@@ -137,6 +166,17 @@ creating files, while the repeat must preserve existing content.
   manager choices MUST remain available.
 - **FR-016**: Completion and failure messages MUST identify the selected profile and
   provide an actionable next step.
+- **FR-017**: When a valid profile fails after changes begin, the system MUST
+  preserve safely created artifacts, identify the failed step and support an
+  idempotent retry; it MUST NOT promise rollback of external side effects.
+- **FR-018**: A successfully generated project MUST record the stable identifier and
+  exact version of the profile used as non-secret project metadata.
+- **FR-019**: When the installed profile version differs from project metadata, the
+  system MUST report the difference and MUST NOT automatically migrate or overwrite
+  existing project content.
+- **FR-020**: Profile versions MUST follow `MAJOR.MINOR.PATCH`: MAJOR identifies an
+  incompatible contract change, MINOR an additive compatible capability and PATCH
+  a compatible correction.
 
 ### Key Entities
 
@@ -147,7 +187,8 @@ creating files, while the repeat must preserve existing content.
 - **Initialization Request**: The developer's target, Python version, environment
   manager, dependency-installation choice and optional profile selection.
 - **Initialization Outcome**: The selected profile, created or preserved artifacts,
-  completion status and actionable messages returned to the developer.
+  recorded profile metadata, completion status and actionable messages returned to
+  the developer.
 
 ## Success Criteria *(mandatory)*
 
@@ -167,6 +208,9 @@ creating files, while the repeat must preserve existing content.
 - **SC-006**: A developer can initialize the default backend project and reach the
   existing documented run and test steps without adding mandatory scaffold files by
   hand.
+- **SC-007**: Every successfully generated project exposes the exact profile
+  identifier and version used, and a later version difference is reported without
+  changing existing content.
 
 ## Assumptions
 
