@@ -1,4 +1,4 @@
-.PHONY: help install run-api test test-cov test-unit test-integration test-e2e lint format type-check check pre-commit sync-skills validate-skills clean
+.PHONY: help install run-api test test-cov test-unit test-integration test-e2e lint format format-check type-check check build pre-commit sync-skills validate-skills clean
 
 help:
 	@echo "Available commands:"
@@ -11,8 +11,10 @@ help:
 	@echo "  make test-e2e         - Run only e2e tests"
 	@echo "  make lint             - Check code with ruff"
 	@echo "  make format           - Format code with ruff"
+	@echo "  make format-check     - Check formatting with ruff"
 	@echo "  make type-check       - Run mypy type checking"
-	@echo "  make check            - Run lint + type-check"
+	@echo "  make check            - Run format-check + lint + type-check"
+	@echo "  make build            - Validate and build the package"
 	@echo "  make pre-commit       - Run pre-commit hooks on all files"
 	@echo "  make sync-skills      - Sync canonical Agent Skills into Codex skills"
 	@echo "  make validate-skills  - Validate skills structure, sync, and smoke contracts"
@@ -25,7 +27,7 @@ run-api:
 	poetry run api-bootstrapper-api
 
 test:
-	poetry run pytest -n auto --cov=src/api_bootstrapper_cli --cov-report=term-missing --cov-report=html
+	poetry run pytest -n auto --cov=src/api_bootstrapper_cli --cov-report=term-missing --cov-report=html --cov-report=xml
 
 test-unit:
 	poetry run pytest -n auto tests/unit
@@ -44,10 +46,17 @@ format:
 	poetry run ruff check --fix src tests
 	poetry run mypy src tests
 
+format-check:
+	poetry run ruff format --check src tests
+
 type-check:
 	poetry run mypy src tests
 
-check: lint type-check
+check: format-check lint type-check
+
+build:
+	poetry check
+	poetry build
 
 pre-commit:
 	pre-commit run --all-files
