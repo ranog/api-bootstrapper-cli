@@ -17,6 +17,7 @@ from api_bootstrapper_cli.core.project_metadata import (
 from api_bootstrapper_cli.core.project_profiles import (
     ArtifactResult,
     ProfileCatalog,
+    ScaffoldFailure,
     get_installed_profile_catalog,
 )
 from api_bootstrapper_cli.core.protocols import ManagerChoice
@@ -104,6 +105,13 @@ class InitializeProjectUseCase:
             artifacts = profile.scaffold(
                 request.project_root, request.manager, request.python_version
             )
+        except ScaffoldFailure as error:
+            raise InitializationFailure(
+                profile_identifier=profile.identifier,
+                step="scaffold",
+                completed_artifacts=error.completed_artifacts,
+                retry_hint="Resolve the scaffold issue and retry the command.",
+            ) from error
         except Exception as error:
             raise InitializationFailure(
                 profile_identifier=profile.identifier,

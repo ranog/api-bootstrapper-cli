@@ -19,6 +19,7 @@ from api_bootstrapper_cli.core.project_profiles import (
     PathKind,
     ProfileCatalog,
     ProjectProfile,
+    ScaffoldFailure,
     WritePolicy,
 )
 from api_bootstrapper_cli.core.protocols import ManagerChoice
@@ -106,7 +107,7 @@ def test_should_initialize_the_default_or_explicit_profile_in_dependency_order(
 
 @pytest.mark.parametrize(
     "profile_identifier",
-    ["unknown-profile", "FastAPI-Postgres-API", " fastapi-postgres-api"],
+    ["", "unknown-profile", "FastAPI-Postgres-API", " fastapi-postgres-api"],
 )
 def test_should_reject_unknown_profile_before_executing_collaborators(
     profile_identifier: str, tmp_path: Path
@@ -154,7 +155,7 @@ def test_should_reject_unknown_profile_before_executing_collaborators(
             )
         )
 
-    assert profile_identifier in str(error.value)
+    assert f"'{profile_identifier}'" in str(error.value)
     assert executed_steps == []
     assert not (tmp_path / "target").exists()
 
@@ -398,13 +399,18 @@ def test_should_report_completed_artifacts_when_metadata_write_fails(
 def test_should_report_scaffold_failure_without_writing_metadata(
     tmp_path: Path,
 ) -> None:
+    completed_artifact = ArtifactResult(Path("src/main.py"), ArtifactState.CREATED)
+
     def scaffold(
         project_root: Path, _manager: ManagerChoice, _python_version: str
     ) -> tuple[ArtifactResult, ...]:
-        partial_artifact = project_root / "src" / "main.py"
-        partial_artifact.parent.mkdir(parents=True)
-        partial_artifact.write_text("generated", encoding="utf-8")
-        raise RuntimeError("scaffold writer is unavailable")
+        completed_path = project_root / completed_artifact.relative_path
+        completed_path.parent.mkdir(parents=True)
+        completed_path.write_text("generated", encoding="utf-8")
+        raise ScaffoldFailure(
+            "scaffold writer is unavailable",
+            completed_artifacts=(completed_artifact,),
+        )
 
     profile = ProjectProfile(
         identifier="fastapi-postgres-api",
@@ -440,7 +446,10 @@ def test_should_report_scaffold_failure_without_writing_metadata(
 
     assert error.value.profile_identifier == "fastapi-postgres-api"
     assert error.value.step == "scaffold"
-    assert error.value.completed_artifacts == ()
+    assert error.value.completed_artifacts == (completed_artifact,)
     assert "retry" in error.value.retry_hint.lower()
     assert error.value.__cause__ is not None
+    assert (tmp_path / "project" / completed_artifact.relative_path).read_text(
+        encoding="utf-8"
+    ) == "generated"
     assert not (tmp_path / "project" / ".api-bootstrapper.json").exists()

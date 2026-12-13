@@ -261,3 +261,13 @@ Task T026: RED de mensagens em tests/unit/commands/test_init.py
   a evidência local deve declarar quando esses limites forem substituídos por fakes.
 - Finalizar uma tarefa por vez, preservar arquivos não relacionados e não iniciar a
   próxima mudança de produção sem o RED correspondente confirmado.
+
+---
+
+## Phase 7: Convergence
+
+- [X] T033 CRITICAL — Substituir os patches de `PoetryManager._get_poetry_cmd` em `tests/e2e/test_cli_commands.py` por limites públicos ou injetáveis, preservando a validação do comportamento observável sem acessar métodos privados, per Constitution III (contradicts)
+- [X] T034 Rejeitar um `--profile` explicitamente vazio sem fallback para o default e adicionar testes AAA públicos que comprovem ausência de IO em `src/api_bootstrapper_cli/core/project_profiles.py`, `tests/unit/core/test_init_project_use_case.py` e `tests/unit/commands/test_init.py`, per FR-012 (contradicts)
+- [X] T035 Tornar as falhas previsíveis do `init` específicas e acionáveis, exibindo o identificador resolvido do profile default e orientações adequadas para profile desconhecido, conflito de path e mismatch de metadata em `src/api_bootstrapper_cli/commands/init.py` e `tests/unit/commands/test_init.py`, per FR-016 (contradicts)
+- [X] T036 Definir o menor contrato público para preservar e propagar os artefatos concluídos quando o scaffold falhar após escritas parciais, cobrindo falha, ausência de metadata e retry idempotente em `src/api_bootstrapper_cli/core/init_project_use_case.py`, `src/api_bootstrapper_cli/core/project_profiles.py`, `tests/unit/core/test_init_project_use_case.py` e `tests/integration/test_project_profile_generation.py`, per FR-017 (partial)
+- [X] T037 Completar a aceitação da matriz de compatibilidade do profile default implícito e explícito com `pyenv` e `uv`, install/no-install e path default/explícito, usando filesystem real e somente limites externos controlados onde necessário em `tests/integration/test_project_profile_generation.py` e `tests/e2e/test_cli_commands.py`, per SC-005 (partial)

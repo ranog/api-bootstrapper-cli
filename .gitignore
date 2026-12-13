@@ -206,6 +206,12 @@ cython_debug/
 .cursorignore
 .cursorindexingignore
 
+# Universal local artifacts
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+
 # Marimo
 marimo/_static/
 marimo/_lsp/

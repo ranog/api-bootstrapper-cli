@@ -194,8 +194,35 @@ def test_should_explain_invalid_profile_with_a_validation_step_and_next_step(
 
     assert result.exit_code == 1
     assert "FastAPI-Postgres-API" in output
+    assert "Profile: FastAPI-Postgres-API" in output
     assert "Step: validation" in output
-    assert "Next step:" in output
+    assert "Next step: Choose an installed profile and retry the command." in output
+    assert not target.exists()
+
+
+def test_should_reject_an_explicitly_empty_profile_without_target_io(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "target"
+
+    result = runner.invoke(
+        app,
+        [
+            "init",
+            "--python",
+            "3.12.12",
+            "--profile",
+            "",
+            "--path",
+            str(target),
+            "--no-install",
+        ],
+    )
+    output = strip_ansi_codes(result.stdout)
+
+    assert result.exit_code == 1
+    assert "Unknown profile ''" in output
+    assert "fastapi-postgres-api" in output
     assert not target.exists()
 
 
@@ -259,9 +286,9 @@ def test_should_explain_path_conflict_with_profile_step_and_next_step(
 
     assert result.exit_code == 1
     assert "src" in output
-    assert "Profile: default" in output
+    assert "Profile: fastapi-postgres-api" in output
     assert "Step: validation" in output
-    assert "Next step:" in output
+    assert "Next step: Replace the conflicting path and retry the command." in output
 
 
 def test_should_explain_metadata_mismatch_with_profile_step_and_next_step(
@@ -290,6 +317,7 @@ def test_should_explain_metadata_mismatch_with_profile_step_and_next_step(
 
     assert result.exit_code == 1
     assert "0.9.0" in output
-    assert "Profile: default" in output
+    assert "Profile: fastapi-postgres-api" in output
     assert "Step: validation" in output
-    assert "Next step:" in output
+    assert "Next step: Use a CLI version compatible with the recorded profile" in output
+    assert "automatic migration is not supported" in output

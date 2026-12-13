@@ -131,6 +131,14 @@ def test_should_order_catalog_and_resolve_its_single_default() -> None:
     assert catalog.resolve("worker-api") == worker_profile
 
 
+def test_should_reject_an_explicitly_empty_profile_identifier() -> None:
+    profile = make_profile()
+    catalog = ProfileCatalog(profiles=(profile,), default_identifier=profile.identifier)
+
+    with pytest.raises(ValueError, match="Unknown profile ''"):
+        catalog.resolve("")
+
+
 def test_should_reject_catalog_with_duplicate_profiles_or_unknown_default() -> None:
     profile = make_profile()
 

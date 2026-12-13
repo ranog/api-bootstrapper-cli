@@ -13,7 +13,11 @@ from api_bootstrapper_cli.core.project_metadata import ProjectMetadataStore
 from api_bootstrapper_cli.core.project_profiles import (
     ArtifactResult,
     ArtifactState,
+    ManagedPath,
     PathKind,
+    ProfileCatalog,
+    ProjectProfile,
+    ScaffoldFailure,
     WritePolicy,
     get_installed_profile_catalog,
 )
@@ -257,6 +261,33 @@ def test_should_generate_the_current_scaffold_for_the_installed_profile(
     assert ArtifactResult(Path(".gitignore"), ArtifactState.SKIPPED) in artifacts
 
 
+@pytest.mark.parametrize(
+    ("manager", "expected_install_command"),
+    [
+        (ManagerChoice.pyenv, "poetry install --no-root"),
+        (ManagerChoice.uv, "uv sync --all-groups"),
+    ],
+)
+def test_should_generate_manager_specific_commands_and_shared_capabilities(
+    manager: ManagerChoice,
+    expected_install_command: str,
+    tmp_path: Path,
+) -> None:
+    profile = get_installed_profile_catalog().resolve()
+
+    profile.scaffold(tmp_path, manager, "3.12.12")
+
+    assert expected_install_command in (tmp_path / "Makefile").read_text(
+        encoding="utf-8"
+    )
+    assert "image: postgres:16-alpine" in (tmp_path / "docker-compose.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "alembic" in profile.capabilities[2].lower()
+    assert not (tmp_path / "alembic.ini").exists()
+    assert not (tmp_path / "alembic").exists()
+
+
 @pytest.mark.integration
 @pytest.mark.slow
 def test_should_generate_a_runnable_uv_profile_with_migration_foundation(
@@ -480,3 +511,94 @@ def test_should_retry_partial_initialization_without_overwriting_user_content(
     assert outcome.metadata_path == project_root / ".api-bootstrapper.json"
     assert makefile.read_bytes() == expected_makefile
     assert (project_root / "Dockerfile").exists()
+
+
+def test_should_resume_after_a_scaffold_reports_completed_artifacts(
+    tmp_path: Path,
+) -> None:
+    project_root = tmp_path / "project"
+    main_artifact = ArtifactResult(Path("src/main.py"), ArtifactState.CREATED)
+
+    def failing_scaffold(
+        root: Path, _manager: ManagerChoice, _python_version: str
+    ) -> tuple[ArtifactResult, ...]:
+        main_path = root / main_artifact.relative_path
+        main_path.parent.mkdir(parents=True)
+        main_path.write_text("generated", encoding="utf-8")
+        raise ScaffoldFailure(
+            "scaffold interrupted",
+            completed_artifacts=(main_artifact,),
+        )
+
+    failed_profile = ProjectProfile(
+        identifier="fastapi-postgres-api",
+        version="1.0.0",
+        purpose="Bootstrap a FastAPI API with PostgreSQL.",
+        capabilities=("FastAPI application",),
+        managed_paths=(
+            ManagedPath(Path("src/main.py"), PathKind.FILE, WritePolicy.CREATE_ONLY),
+            ManagedPath(Path("Dockerfile"), PathKind.FILE, WritePolicy.CREATE_ONLY),
+        ),
+        scaffold=failing_scaffold,
+    )
+    failing_use_case = InitializeProjectUseCase(
+        catalog=ProfileCatalog(
+            profiles=(failed_profile,),
+            default_identifier=failed_profile.identifier,
+        ),
+        bootstrap_environment=lambda _request: None,
+        configure_pre_commit=lambda _root, _manager: None,
+    )
+
+    with pytest.raises(InitializationFailure) as failure:
+        failing_use_case.execute(
+            InitializeProjectRequest(
+                project_root=project_root,
+                python_version="3.12.12",
+                manager=ManagerChoice.uv,
+                install_dependencies=False,
+            )
+        )
+
+    assert failure.value.completed_artifacts == (main_artifact,)
+    assert not (project_root / ".api-bootstrapper.json").exists()
+
+    expected_main = (project_root / "src/main.py").read_bytes()
+
+    def retry_scaffold(
+        root: Path, _manager: ManagerChoice, _python_version: str
+    ) -> tuple[ArtifactResult, ...]:
+        dockerfile = root / "Dockerfile"
+        dockerfile.write_text("FROM python:3.12\n", encoding="utf-8")
+        return (
+            ArtifactResult(Path("src/main.py"), ArtifactState.PRESERVED),
+            ArtifactResult(Path("Dockerfile"), ArtifactState.CREATED),
+        )
+
+    retry_profile = ProjectProfile(
+        identifier=failed_profile.identifier,
+        version=failed_profile.version,
+        purpose=failed_profile.purpose,
+        capabilities=failed_profile.capabilities,
+        managed_paths=failed_profile.managed_paths,
+        scaffold=retry_scaffold,
+    )
+    outcome = InitializeProjectUseCase(
+        catalog=ProfileCatalog(
+            profiles=(retry_profile,),
+            default_identifier=retry_profile.identifier,
+        ),
+        bootstrap_environment=lambda _request: None,
+        configure_pre_commit=lambda _root, _manager: None,
+    ).execute(
+        InitializeProjectRequest(
+            project_root=project_root,
+            python_version="3.12.12",
+            manager=ManagerChoice.uv,
+            install_dependencies=False,
+        )
+    )
+
+    assert (project_root / "src/main.py").read_bytes() == expected_main
+    assert (project_root / "Dockerfile").exists()
+    assert outcome.metadata_path == project_root / ".api-bootstrapper.json"

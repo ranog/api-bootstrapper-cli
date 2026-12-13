@@ -83,6 +83,17 @@ class ArtifactResult:
             raise ValueError("Artifact state must be an ArtifactState.")
 
 
+class ScaffoldFailure(RuntimeError):
+    def __init__(
+        self,
+        message: str,
+        *,
+        completed_artifacts: tuple[ArtifactResult, ...],
+    ) -> None:
+        self.completed_artifacts = completed_artifacts
+        super().__init__(message)
+
+
 @dataclass(frozen=True)
 class ProjectProfile:
     identifier: str
@@ -173,7 +184,9 @@ class ProfileCatalog:
         )
 
     def resolve(self, identifier: str | None = None) -> ProjectProfile:
-        selected_identifier = identifier or self.default_identifier
+        selected_identifier = (
+            self.default_identifier if identifier is None else identifier
+        )
 
         for profile in self.profiles:
             if profile.identifier == selected_identifier:
@@ -401,15 +414,36 @@ def _scaffold_fastapi_postgres_api(
         relative_path: (project_root / relative_path).exists()
         for relative_path in _SCAFFOLD_PATHS
     }
-
-    create_project_structure(project_root)
-    create_makefile(project_root, manager=manager)
-    create_dockerfile(project_root, python_version=python_version)
-    create_docker_compose(project_root)
-    create_env_example(project_root)
     gitignore_path = project_root / ".gitignore"
     gitignore_before = gitignore_path.read_bytes() if gitignore_path.exists() else None
-    update_gitignore(project_root)
+
+    try:
+        create_project_structure(project_root)
+        create_makefile(project_root, manager=manager)
+        create_dockerfile(project_root, python_version=python_version)
+        create_docker_compose(project_root)
+        create_env_example(project_root)
+        update_gitignore(project_root)
+    except Exception as error:
+        completed_artifacts = tuple(
+            ArtifactResult(relative_path, ArtifactState.CREATED)
+            for relative_path in _SCAFFOLD_PATHS
+            if not existed_before[relative_path]
+            and (project_root / relative_path).exists()
+        )
+        if gitignore_before is not None and gitignore_path.exists():
+            try:
+                if gitignore_path.read_bytes() != gitignore_before:
+                    completed_artifacts = (
+                        *completed_artifacts,
+                        ArtifactResult(Path(".gitignore"), ArtifactState.UPDATED),
+                    )
+            except OSError:
+                pass
+        raise ScaffoldFailure(
+            "The profile scaffold could not be completed.",
+            completed_artifacts=completed_artifacts,
+        ) from error
 
     scaffold_results = tuple(
         ArtifactResult(

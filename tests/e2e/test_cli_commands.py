@@ -6,6 +6,7 @@ import pytest
 from typer.testing import CliRunner
 
 from api_bootstrapper_cli.cli import app
+from api_bootstrapper_cli.core.bootstrap_env_use_case import BootstrapEnvironmentRequest
 from api_bootstrapper_cli.core.init_project_use_case import (
     InitializeProjectOutcome,
     InitializeProjectRequest,
@@ -15,6 +16,7 @@ from api_bootstrapper_cli.core.project_metadata import (
     ProjectMetadata,
     ProjectMetadataStore,
 )
+from api_bootstrapper_cli.core.protocols import ManagerChoice
 from api_bootstrapper_cli.core.shell import CommandResult, ShellError
 from tests.conftest import strip_ansi_codes
 
@@ -175,6 +177,91 @@ def test_should_retry_partial_initialization_without_overwriting_user_content(
 
 
 @pytest.mark.e2e
+@pytest.mark.parametrize("manager", [ManagerChoice.pyenv, ManagerChoice.uv])
+@pytest.mark.parametrize("install_dependencies", [True, False])
+@pytest.mark.parametrize("use_explicit_path", [True, False])
+@pytest.mark.parametrize("use_explicit_profile", [True, False])
+def test_should_support_the_complete_profile_compatibility_matrix(
+    manager: ManagerChoice,
+    install_dependencies: bool,
+    use_explicit_path: bool,
+    use_explicit_profile: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    bootstrap_requests: list[BootstrapEnvironmentRequest] = []
+    pre_commit_requests: list[tuple[Path, ManagerChoice]] = []
+
+    def bootstrap_environment(request: BootstrapEnvironmentRequest) -> None:
+        bootstrap_requests.append(request)
+
+    def configure_pre_commit(root: Path, selected_manager: ManagerChoice) -> None:
+        pre_commit_requests.append((root, selected_manager))
+
+    class ControlledInitializeProjectUseCase:
+        def __init__(self) -> None:
+            self.delegate = InitializeProjectUseCase(
+                bootstrap_environment=bootstrap_environment,
+                configure_pre_commit=configure_pre_commit,
+            )
+
+        def execute(
+            self, request: InitializeProjectRequest
+        ) -> InitializeProjectOutcome:
+            return self.delegate.execute(request)
+
+    monkeypatch.setattr(
+        "api_bootstrapper_cli.commands.init.InitializeProjectUseCase",
+        ControlledInitializeProjectUseCase,
+    )
+    project_root = tmp_path / "project"
+    arguments = [
+        "init",
+        "--python",
+        "3.12.12",
+        "--manager",
+        manager.value,
+        "--install" if install_dependencies else "--no-install",
+    ]
+    if use_explicit_path:
+        arguments.extend(["--path", str(project_root)])
+    else:
+        project_root.mkdir()
+        monkeypatch.chdir(project_root)
+    if use_explicit_profile:
+        arguments.extend(["--profile", "fastapi-postgres-api"])
+
+    result = runner.invoke(app, arguments)
+
+    assert result.exit_code == 0
+    assert bootstrap_requests == [
+        BootstrapEnvironmentRequest(
+            project_root=project_root,
+            python_version="3.12.12",
+            install_dependencies=install_dependencies,
+            manager=manager,
+        )
+    ]
+    assert pre_commit_requests == [(project_root, manager)]
+    assert ProjectMetadataStore().read(project_root) == ProjectMetadata(
+        profile_identifier="fastapi-postgres-api",
+        profile_version="1.0.0",
+    )
+    makefile = (project_root / "Makefile").read_text(encoding="utf-8")
+    expected_install_command = (
+        "uv sync --all-groups"
+        if manager == ManagerChoice.uv
+        else "poetry install --no-root"
+    )
+    assert expected_install_command in makefile
+    assert "image: postgres:16-alpine" in (
+        project_root / "docker-compose.yml"
+    ).read_text(encoding="utf-8")
+    assert not (project_root / "alembic.ini").exists()
+    assert not (project_root / "alembic").exists()
+
+
+@pytest.mark.e2e
 def test_should_show_error_when_pyenv_not_installed(mocker, tmp_path: Path):
     mock_exec = mocker.patch("api_bootstrapper_cli.core.pyenv_manager.exec_cmd")
     mock_exec.side_effect = ShellError("pyenv not found")
@@ -217,11 +304,6 @@ def test_should_execute_full_bootstrap_workflow(
         ),
         CommandResult(stdout="", stderr="", returncode=0),
     ]
-
-    mocker.patch(
-        "api_bootstrapper_cli.core.poetry_manager.PoetryManager._get_poetry_cmd",
-        return_value="poetry",
-    )
 
     mocker.patch(
         "api_bootstrapper_cli.core.poetry_manager.exec_cmd",
@@ -267,23 +349,8 @@ def test_should_skip_install_when_flag_is_set(
         ),  # install_pip_packages (pip install)
     ]
 
-    mocker.patch(
-        "api_bootstrapper_cli.core.poetry_manager.PoetryManager._get_poetry_cmd",
-        return_value="poetry",
-    )
-
     mock_poetry_exec = mocker.patch("api_bootstrapper_cli.core.poetry_manager.exec_cmd")
-    mock_poetry_exec.side_effect = [
-        CommandResult(stdout="Poetry 1.7.0", stderr="", returncode=0),  # is_installed
-        CommandResult(stdout="", stderr="", returncode=0),  # configure_venv
-        CommandResult(stdout="", stderr="", returncode=0),  # use_python
-        CommandResult(
-            stdout=f"{project_path}/.venv\n", stderr="", returncode=0
-        ),  # get_venv_path (first)
-        CommandResult(
-            stdout=f"{project_path}/.venv\n", stderr="", returncode=0
-        ),  # get_venv_path (second)
-    ]
+    mock_poetry_exec.side_effect = _poetry_exec_success
 
     result = runner.invoke(
         app,
@@ -331,12 +398,6 @@ def test_should_create_minimal_pyproject_when_missing(mocker, tmp_path: Path):
         ),  # install_pip_packages (pip install)
     ]
 
-    # Mock _get_poetry_cmd to bypass pyenv which poetry call
-    mocker.patch(
-        "api_bootstrapper_cli.core.poetry_manager.PoetryManager._get_poetry_cmd",
-        return_value="poetry",
-    )
-
     mock_poetry_exec = mocker.patch("api_bootstrapper_cli.core.poetry_manager.exec_cmd")
     mock_poetry_exec.return_value = CommandResult(stdout="", stderr="", returncode=0)
 
@@ -376,11 +437,6 @@ def test_should_show_poetry_command_for_normal_path(mocker, tmp_path: Path):
         ),
         CommandResult(stdout="", stderr="", returncode=0),
     ]
-
-    mocker.patch(
-        "api_bootstrapper_cli.core.poetry_manager.PoetryManager._get_poetry_cmd",
-        return_value="poetry",
-    )
 
     mocker.patch(
         "api_bootstrapper_cli.core.poetry_manager.exec_cmd",
@@ -427,11 +483,6 @@ def test_should_prioritize_poetry_command_for_special_chars_path(
         ),
         CommandResult(stdout="", stderr="", returncode=0),
     ]
-
-    mocker.patch(
-        "api_bootstrapper_cli.core.poetry_manager.PoetryManager._get_poetry_cmd",
-        return_value="poetry",
-    )
 
     mocker.patch(
         "api_bootstrapper_cli.core.poetry_manager.exec_cmd",

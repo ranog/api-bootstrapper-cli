@@ -77,8 +77,10 @@ def init(
     ),
 ) -> None:
     """Initialize a complete Python project with a bundled profile."""
+    selected_profile_identifier: str | None = None
     try:
         selected_profile = get_installed_profile_catalog().resolve(profile)
+        selected_profile_identifier = selected_profile.identifier
         console.print(
             "\n[bold cyan]Selected profile: "
             f"{selected_profile.identifier} ({selected_profile.version})[/bold cyan]"
@@ -112,11 +114,26 @@ def init(
         console.print()
     except ValueError as error:
         console.print(f"\n[bold red]✗ Initialization failed:[/bold red] {error}\n")
-        console.print(f"[bold]Profile:[/bold] {profile or 'default'}")
+        requested_profile = "''" if profile == "" else profile
+        failed_profile = selected_profile_identifier or requested_profile or "default"
+        error_message = str(error)
+        if selected_profile_identifier is None:
+            next_step = "Choose an installed profile and retry the command."
+        elif "Managed path conflict" in error_message:
+            next_step = "Replace the conflicting path and retry the command."
+        elif "does not match installed profile" in error_message:
+            next_step = (
+                "Use a CLI version compatible with the recorded profile or resolve "
+                "the metadata manually; automatic migration is not supported."
+            )
+        elif "project metadata" in error_message.lower():
+            next_step = "Repair the project metadata and retry the command."
+        else:
+            next_step = "Resolve the validation error and retry the command."
+
+        console.print(f"[bold]Profile:[/bold] {failed_profile}")
         console.print("[bold]Step:[/bold] validation")
-        console.print(
-            "[bold]Next step:[/bold] Choose an installed profile and retry the command."
-        )
+        console.print(f"[bold]Next step:[/bold] {next_step}")
         raise typer.Exit(1) from error
     except InitializationFailure as error:
         console.print(f"\n[bold red]✗ Initialization failed:[/bold red] {error}\n")
