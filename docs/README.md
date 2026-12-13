@@ -15,6 +15,17 @@ Facilitar o trabalho de agentes de IA fornecendo:
 
 ## Estrutura dos arquivos
 
+### [architecture.md](architecture.md)
+**Arquitetura atual e limites de evolução do produto**
+
+Use para entender entradas, use cases, services, managers, contratos, limites de IO,
+pontos de extensão e dívidas conhecidas antes de planejar uma mudança.
+
+**Fonte de verdade normativa:** a constituição e o `AGENTS.md`; este documento
+descreve o estado atual e suas zonas de impacto.
+
+---
+
 ### [ai-prompts.md](ai-prompts.md)
 **10 prompts prontos para uso imediato**
 
