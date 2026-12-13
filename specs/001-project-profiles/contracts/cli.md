@@ -53,7 +53,7 @@ Help and shell completion remain side-effect free.
 |---|---:|---|---|
 | Missing `--python` during initialization | `2` | Existing Click missing-option diagnostic | None |
 | Unknown, case-mismatched or whitespace-altered profile | `1` | Received value and all valid identifiers | None |
-| Invalid, unavailable or duplicate installed profile | `1` | Invalid profile and corrective action | None |
+| Invalid installed catalog or profile definition | `1` | Missing or invalid metadata, scaffold, manifest or default and corrective action | None |
 | Invalid or unsupported metadata | `1` | Metadata path and repair guidance | None |
 | Different recorded identifier or version | `1` | Recorded and installed values; no automatic migration | None |
 | Predictable file/directory/symlink conflict | `1` | Conflicting path, expected kind and corrective action | None |
@@ -70,4 +70,17 @@ or case-normalized.
 - Both existing environment-manager choices remain supported.
 - The generated project retains the current runnable API, PostgreSQL, migrations,
   container, environment, development, quality and test capabilities.
+- Migration foundation means the Alembic dependency is available; migration files
+  remain opt-in through `add-alembic`.
 - This feature adds no HTTP endpoint and changes no existing API route.
+
+The compatibility matrix covers both managers, install and no-install, explicit and
+default target paths, and implicit and explicit selection of the default profile.
+
+## Preservation contract
+
+- Existing user-owned and `CREATE_ONLY` profile content is byte-preserved.
+- Declared `MERGE` paths may update only owned fields or add idempotent entries while
+  preserving unrelated content.
+- `REUSE` paths remain governed by their existing external-tool collaborator.
+- `.env.local` and `.env.testing` are never managed by the profile.

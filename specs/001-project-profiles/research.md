@@ -9,6 +9,12 @@ dataclass containing its exact identifier, semantic version, purpose, capabiliti
 managed-path manifest and scaffold callable. Store profiles in an immutable,
 deterministically ordered `ProfileCatalog` with one explicit default.
 
+Catalog construction rejects empty required metadata, invalid SemVer, invalid or
+duplicate managed paths, a non-callable scaffold, duplicate identifiers and an
+unresolvable default before target IO. Bundled profiles have no separate runtime
+"unavailable" state: a definition is either valid and installed or rejected while
+building the catalog.
+
 **Rationale**: This gives the first profile a typed and validated public contract,
 supports dependency injection in tests and allows another bundled profile to be
 added through composition. Only one implementation exists today, so a new
@@ -134,6 +140,13 @@ a required directory path, a directory at a required file path, or a symlink at 
 managed path is a safe conflict and stops the run. Existing file contents are never
 replaced merely because they differ from bundled templates.
 
+The authoritative list of paths, kinds, ownership, manager conditions and preflight
+coverage is the `ManagedPath` table in `data-model.md`. `CREATE_ONLY` content and
+user-owned files are byte-preserved; `MERGE` permits only owned-field or additive
+idempotent updates; `REUSE` delegates contents to an existing external-tool contract
+after predictable type validation. External Git hooks are validated by their command
+boundary because their location can be indirect.
+
 The outcome will classify observable managed artifacts as `created`, `preserved`,
 `updated` or `skipped`. Controlled additive changes must be explicit. In particular,
 the profile may create or preserve `.env.example`, but it must not rewrite
@@ -164,6 +177,12 @@ lockfiles, virtual environments and Git hooks cannot be rolled back reliably.
 in `core/files.py`. The first profile will compose them through a small scaffold
 callable and make only the narrow return-value or preservation changes needed for
 artifact reporting and the approved conflict contract.
+
+The current migration foundation means that Alembic is present in the generated
+dependency configuration. Creating `alembic.ini` and the `alembic/` directory remains
+the responsibility of the existing `add-alembic` command. Runnable output is proven
+by executing the generated health and CRUD tests; PostgreSQL availability is exposed
+by the generated Docker Compose service.
 
 **Rationale**: The current output is the compatibility baseline. Extracting every
 template into a new engine before a second profile exists would increase regression

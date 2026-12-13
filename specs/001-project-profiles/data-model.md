@@ -17,6 +17,11 @@ starting point.
 The initial instance is `fastapi-postgres-api` version `1.0.0`. A profile does not
 install itself, access the CLI or discover remote implementations.
 
+Construction fails before target IO when required metadata is empty, the version or
+manifest is invalid, the scaffold is not callable, identifiers are duplicated or the
+catalog default cannot be resolved. Because profiles are bundled, there is no
+separate runtime "unavailable" state.
+
 ## ManagedPath
 
 Expected shape and write policy for a path relative to the target project.
@@ -25,11 +30,46 @@ Expected shape and write policy for a path relative to the target project.
 |---|---|---|
 | `relative_path` | `Path` | Relative, normalized, cannot escape the target |
 | `kind` | `FILE` or `DIRECTORY` | Expected filesystem kind |
-| `policy` | `CREATE_ONLY`, `MERGE` or `REUSE` | Declares whether a controlled update is possible |
+| `policy` | `CREATE_ONLY`, `MERGE` or `REUSE` | Declares ownership and permitted update behavior |
 | `managers` | optional set of `ManagerChoice` | Restricts manager-specific expectations |
 
 Validation rejects duplicate paths, absolute paths, `..` traversal and incompatible
 declarations. Managed symlinks are rejected during preflight rather than followed.
+
+Policy meanings:
+
+- `CREATE_ONLY`: create when absent and otherwise preserve existing bytes;
+- `MERGE`: update only owned fields or add idempotent entries while preserving all
+  unrelated content;
+- `REUSE`: validate the predictable path kind and delegate its contents to the
+  existing external-tool collaborator contract.
+
+### Authoritative managed-path manifest
+
+| Relative path | Kind | Policy | Manager | Owner | Profile preflight |
+|---|---|---|---|---|---|
+| `.` | directory | `REUSE` | both | initialization use case | yes |
+| `src/` | directory | `REUSE` | both | profile scaffold | yes |
+| `src/__init__.py`, `src/main.py`, `src/database.py`, `src/models.py`, `src/schemas.py` | file | `CREATE_ONLY` | both | profile scaffold | yes |
+| `tests/`, `tests/unit/`, `tests/integration/`, `tests/e2e/` | directory | `REUSE` | both | profile scaffold | yes |
+| `tests/__init__.py`, `tests/conftest.py`, `tests/unit/__init__.py`, `tests/integration/__init__.py`, `tests/integration/test_api_flow.py`, `tests/e2e/__init__.py` | file | `CREATE_ONLY` | both | profile scaffold | yes |
+| `Makefile`, `Dockerfile`, `docker-compose.yml`, `.env.example` | file | `CREATE_ONLY` | both | profile scaffold | yes |
+| `.gitignore` when present | file | `MERGE` | both | profile scaffold | yes; absence is `SKIPPED` |
+| `.python-version` | file | `MERGE` | both | Python environment manager | yes |
+| `.venv/` | directory | `REUSE` | both | dependency manager | yes |
+| `pyproject.toml` | file | `MERGE` | both | dependency manager and pre-commit manager | yes |
+| `poetry.lock` | file | `REUSE` | `pyenv` | Poetry | yes when present |
+| `uv.lock` | file | `REUSE` | `uv` | uv | yes when present |
+| `.vscode/` | directory | `REUSE` | both | editor writer | yes |
+| `.vscode/settings.json` | file | `MERGE` | both | editor writer | yes |
+| `.pre-commit-config.yaml` | file | `CREATE_ONLY` | both | pre-commit manager | yes |
+| `.git/hooks/` when a Git repository exists | directory | `REUSE` | both | external pre-commit command | no; the external boundary validates it |
+| `.api-bootstrapper.json` | file | `CREATE_ONLY` | both | metadata store | yes; written last |
+
+`.env.local` and `.env.testing` are user-owned and are never managed by the profile.
+Contents below `.venv/`, generated lockfile contents and Git hooks are external-tool
+effects: they are not classified byte-by-byte as profile artifacts and are not
+covered by profile rollback guarantees.
 
 ## ProfileCatalog
 

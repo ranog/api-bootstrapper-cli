@@ -32,8 +32,12 @@
 ## Notes
 
 - Validation completed on 2026-12-13 after one review pass.
+- Revalidated on 2026-12-13 after the approved `$speckit-analyze` remediation;
+  all 16 items remain satisfied.
 - Public CLI option names are included as user-facing behavior, not as an internal
   implementation decision.
+- Named generated technologies, commands and artifacts describe the public profile
+  contract and its observable acceptance evidence, not internal architecture.
 - Planning must reconcile older documentation that names the first profile
   `fastapi-postgres-clean-arch`; this specification establishes
   `fastapi-postgres-api` as the approved public identifier.

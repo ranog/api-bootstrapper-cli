@@ -52,13 +52,11 @@ PROFILE_ACCEPTANCE_ROOT="$(mktemp -d)"
 api-bootstrapper init \
   --python 3.12.12 \
   --manager uv \
-  --no-install \
   --path "$PROFILE_ACCEPTANCE_ROOT/implicit"
 
 api-bootstrapper init \
   --python 3.12.12 \
   --manager uv \
-  --no-install \
   --profile fastapi-postgres-api \
   --path "$PROFILE_ACCEPTANCE_ROOT/explicit"
 ```
@@ -89,7 +87,48 @@ Expected profile payload:
 }
 ```
 
-## 3. Reject an unknown profile before mutation
+## 3. Validate compatibility and runnable capabilities
+
+The automated acceptance matrix covers the full cross-product below:
+
+| Dimension | Values |
+|---|---|
+| Environment manager | `pyenv`, `uv` |
+| Dependency installation | install, no-install |
+| Target | explicit `--path`, default current directory |
+| Profile selection | implicit default, explicit `fastapi-postgres-api` |
+
+Run the public command and filesystem acceptance modules:
+
+```bash
+poetry run pytest \
+  tests/unit/commands/test_init.py \
+  tests/integration/test_project_profile_generation.py
+```
+
+Use the installed-dependency `uv` project from the preceding step to prove the
+generated capabilities:
+
+```bash
+(
+  cd "$PROFILE_ACCEPTANCE_ROOT/implicit"
+  uv run pytest
+  uv run alembic --help
+  docker compose config --services | grep -Fx db
+  test ! -e alembic.ini
+  test ! -d alembic
+)
+```
+
+Expected:
+
+- generated health and CRUD tests pass without adding scaffold files;
+- Docker Compose declares the local `db` service;
+- Alembic is installed as the migration foundation;
+- migration configuration is not created automatically and remains owned by
+  `api-bootstrapper add-alembic`.
+
+## 4. Reject an unknown profile before mutation
 
 ```bash
 api-bootstrapper init \
@@ -107,7 +146,7 @@ Expected:
 
 Repeat with leading/trailing whitespace to confirm exact matching.
 
-## 4. Prove idempotent retry and preservation
+## 5. Prove idempotent retry and preservation
 
 After the successful implicit run, add user content to a generated file and remove a
 safe generated artifact:
@@ -116,6 +155,10 @@ safe generated artifact:
 printf '\n# user-owned change\n' >> "$PROFILE_ACCEPTANCE_ROOT/implicit/Makefile"
 cp "$PROFILE_ACCEPTANCE_ROOT/implicit/Makefile" \
   "$PROFILE_ACCEPTANCE_ROOT/makefile-before-retry"
+printf 'custom-entry\n' > "$PROFILE_ACCEPTANCE_ROOT/implicit/.gitignore"
+printf 'USER_VALUE=keep\n' > "$PROFILE_ACCEPTANCE_ROOT/implicit/.env.local"
+cp "$PROFILE_ACCEPTANCE_ROOT/implicit/.env.local" \
+  "$PROFILE_ACCEPTANCE_ROOT/env-local-before-retry"
 rm "$PROFILE_ACCEPTANCE_ROOT/implicit/Dockerfile"
 
 api-bootstrapper init \
@@ -126,14 +169,20 @@ api-bootstrapper init \
 
 cmp "$PROFILE_ACCEPTANCE_ROOT/makefile-before-retry" \
   "$PROFILE_ACCEPTANCE_ROOT/implicit/Makefile"
+cmp "$PROFILE_ACCEPTANCE_ROOT/env-local-before-retry" \
+  "$PROFILE_ACCEPTANCE_ROOT/implicit/.env.local"
+grep -Fx 'custom-entry' "$PROFILE_ACCEPTANCE_ROOT/implicit/.gitignore"
+grep -Fx '.vscode/' "$PROFILE_ACCEPTANCE_ROOT/implicit/.gitignore"
+grep -Fx '.idea/' "$PROFILE_ACCEPTANCE_ROOT/implicit/.gitignore"
 test -f "$PROFILE_ACCEPTANCE_ROOT/implicit/Dockerfile"
 ```
 
 Expected: the changed Makefile is byte-for-byte preserved, the missing Dockerfile is
-recreated, metadata still records the exact same profile version, and the retry
-completes.
+recreated, `.env.local` remains untouched, `.gitignore` receives only its declared
+additive entries while preserving `custom-entry`, metadata still records the exact
+same profile version, and the retry completes.
 
-## 5. Reject a structural conflict before generation
+## 6. Reject a structural conflict before generation
 
 ```bash
 mkdir "$PROFILE_ACCEPTANCE_ROOT/conflict"
@@ -151,7 +200,7 @@ action. No other profile artifact is created.
 The automated integration suite must also cover a directory where a file is expected
 and a symlink at a managed path.
 
-## 6. Reject profile-version mismatch without migration
+## 7. Reject profile-version mismatch without migration
 
 In an isolated acceptance project, change only the recorded profile version to an
 older value and rerun the same command:
@@ -170,7 +219,7 @@ api-bootstrapper init \
 Expected: non-zero exit reporting recorded `0.9.0` and installed `1.0.0`, no
 automatic migration and no other project content change.
 
-## 7. Run final gates
+## 8. Run final gates
 
 ```bash
 make format
