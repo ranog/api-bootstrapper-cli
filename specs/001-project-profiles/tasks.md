@@ -27,7 +27,7 @@ somente pares RED/GREEN completos.
 **Purpose**: Proteger os contratos públicos existentes antes de mover a orquestração
 do comando `init`.
 
-- [ ] T001 Adicionar caracterização pública ainda verde para `init --help`, exigência de `--python`, aliases e a matriz preexistente manager `pyenv`/`uv`, install/no-install e path explícito/default usando `CliRunner` em `tests/unit/commands/test_init.py` e `tests/unit/test_cli.py`
+- [X] T001 Adicionar caracterização pública ainda verde para `init --help`, exigência de `--python`, aliases e a matriz preexistente manager `pyenv`/`uv`, install/no-install e path explícito/default usando `CliRunner` em `tests/unit/commands/test_init.py` e `tests/unit/test_cli.py`
 
 **Checkpoint**: O comportamento público anterior à feature está protegido sem novas
 asserções sobre chamadas entre commands ou membros privados.
@@ -40,12 +40,12 @@ asserções sobre chamadas entre commands ou membros privados.
 
 **⚠️ CRITICAL**: Nenhuma user story deve começar antes deste phase estar verde.
 
-- [ ] T002 Escrever testes RED para identificador exato, SemVer estrito, metadata/capacidades/scaffold obrigatórios, manifesto autoritativo relativo sem duplicação, catálogo ordenado, default único e default resolvível em `tests/unit/core/test_project_profiles.py`
-- [ ] T003 Implementar os modelos imutáveis `ManagedPath`, `ArtifactResult`, `ProjectProfile` e `ProfileCatalog`, com validações e erros públicos mínimos, em `src/api_bootstrapper_cli/core/project_profiles.py`
-- [ ] T004 Escrever testes RED do profile instalado `fastapi-postgres-api` `1.0.0`, incluindo propósito, capacidades, todos os paths/tipos/políticas/owners do manifesto autoritativo e scaffold atual sobre `tmp_path`, em `tests/integration/test_project_profile_generation.py`
-- [ ] T005 Implementar o catálogo instalado e o scaffold composto do profile padrão reutilizando os geradores existentes em `src/api_bootstrapper_cli/core/project_profiles.py` e `src/api_bootstrapper_cli/core/files.py`
-- [ ] T006 [P] Escrever testes RED para leitura ausente, leitura válida, validação do schema v1 e escrita JSON atômica de `.api-bootstrapper.json` em `tests/unit/core/test_project_metadata.py`
-- [ ] T007 Implementar `ProjectMetadata` e o store de metadata com biblioteca padrão e substituição atômica em `src/api_bootstrapper_cli/core/project_metadata.py`
+- [X] T002 Escrever testes RED para identificador exato, SemVer estrito, metadata/capacidades/scaffold obrigatórios, manifesto autoritativo relativo sem duplicação, catálogo ordenado, default único e default resolvível em `tests/unit/core/test_project_profiles.py`
+- [X] T003 Implementar os modelos imutáveis `ManagedPath`, `ArtifactResult`, `ProjectProfile` e `ProfileCatalog`, com validações e erros públicos mínimos, em `src/api_bootstrapper_cli/core/project_profiles.py`
+- [X] T004 Escrever testes RED do profile instalado `fastapi-postgres-api` `1.0.0`, incluindo propósito, capacidades, todos os paths/tipos/políticas/owners do manifesto autoritativo e scaffold atual sobre `tmp_path`, em `tests/integration/test_project_profile_generation.py`
+- [X] T005 Implementar o catálogo instalado e o scaffold composto do profile padrão reutilizando os geradores existentes em `src/api_bootstrapper_cli/core/project_profiles.py` e `src/api_bootstrapper_cli/core/files.py`
+- [X] T006 [P] Escrever testes RED para leitura ausente, leitura válida, validação do schema v1 e escrita JSON atômica de `.api-bootstrapper.json` em `tests/unit/core/test_project_metadata.py`
+- [X] T007 Implementar `ProjectMetadata` e o store de metadata com biblioteca padrão e substituição atômica em `src/api_bootstrapper_cli/core/project_metadata.py`
 
 **Checkpoint**: O catálogo instalado pode ser consultado sem IO externo, o profile
 padrão pode aplicar o scaffold atual e o contrato de metadata possui leitura/escrita
@@ -64,11 +64,11 @@ capacidades equivalentes, informar o profile sem confirmação e gravar metadata
 
 ### Tests and implementation for User Story 1
 
-- [ ] T008 [US1] Escrever testes RED do `InitializeProjectUseCase` para resolução default/explícita, propagação de Python/manager/install, ordem scaffold→ambiente→pre-commit→metadata e outcome observável em `tests/unit/core/test_init_project_use_case.py`
-- [ ] T009 [US1] Implementar request, outcome, dependências injetáveis e happy path do `InitializeProjectUseCase` em `src/api_bootstrapper_cli/core/init_project_use_case.py`
-- [ ] T010 [P] [US1] Escrever testes RED via `CliRunner` para `--profile`, default implícito, resumo antes de alterações, ausência de prompt e mensagens de sucesso com profile/metadata em `tests/unit/commands/test_init.py`
-- [ ] T011 [US1] Tornar `commands/init.py` um adaptador fino que monta a request, delega ao use case e apresenta resumo/outcome, preservando opções e aliases, em `src/api_bootstrapper_cli/commands/init.py`
-- [ ] T012 [US1] Adicionar aceitação com filesystem real para a matriz de compatibilidade e metadata, executando a suíte health/CRUD com dependências instaladas em um manager e validando nos dois managers o serviço PostgreSQL, comandos gerados e Alembic disponível sem `alembic.ini`/`alembic/`, em `tests/integration/test_project_profile_generation.py`
+- [X] T008 [US1] Escrever testes RED do `InitializeProjectUseCase` para resolução default/explícita, propagação de Python/manager/install, ordem scaffold→ambiente→pre-commit→metadata e outcome observável em `tests/unit/core/test_init_project_use_case.py`
+- [X] T009 [US1] Implementar request, outcome, dependências injetáveis e happy path do `InitializeProjectUseCase` em `src/api_bootstrapper_cli/core/init_project_use_case.py`
+- [X] T010 [P] [US1] Escrever testes RED via `CliRunner` para `--profile`, default implícito, resumo antes de alterações, ausência de prompt e mensagens de sucesso com profile/metadata em `tests/unit/commands/test_init.py`
+- [X] T011 [US1] Tornar `commands/init.py` um adaptador fino que monta a request, delega ao use case e apresenta resumo/outcome, preservando opções e aliases, em `src/api_bootstrapper_cli/commands/init.py`
+- [X] T012 [US1] Adicionar aceitação com filesystem real para a matriz de compatibilidade e metadata, executando a suíte health/CRUD com dependências instaladas em um manager e validando nos dois managers o serviço PostgreSQL, comandos gerados e Alembic disponível sem `alembic.ini`/`alembic/`, em `tests/integration/test_project_profile_generation.py`
 
 **Checkpoint**: US1 funciona de forma independente e constitui o MVP. O comando
 antigo continua válido, mas sua coordenação agora pertence ao use case.
@@ -86,9 +86,9 @@ byte a byte inalterado, mesmo com opções de inicialização inválidas.
 
 ### Tests and implementation for User Story 2
 
-- [ ] T013 [US2] Escrever testes RED via `CliRunner` para help, listagem sem `--python`, ordem estável, marcador default, precedência sobre opções válidas/inválidas e ausência de mutação em `tests/unit/commands/test_init.py`
-- [ ] T014 [US2] Implementar `--list-profiles` como callback Typer eager com guarda de `resilient_parsing`, renderização somente do catálogo e saída terminal em `src/api_bootstrapper_cli/commands/init.py`
-- [ ] T015 [US2] Adicionar teste end-to-end da listagem sobre diretório sentinela, incluindo precedência sobre `--path`, `--profile`, `--manager` e instalação, em `tests/e2e/test_cli_commands.py`
+- [X] T013 [US2] Escrever testes RED via `CliRunner` para help, listagem sem `--python`, ordem estável, marcador default, precedência sobre opções válidas/inválidas e ausência de mutação em `tests/unit/commands/test_init.py`
+- [X] T014 [US2] Implementar `--list-profiles` como callback Typer eager com guarda de `resilient_parsing`, renderização somente do catálogo e saída terminal em `src/api_bootstrapper_cli/commands/init.py`
+- [X] T015 [US2] Adicionar teste end-to-end da listagem sobre diretório sentinela, incluindo precedência sobre `--path`, `--profile`, `--manager` e instalação, em `tests/e2e/test_cli_commands.py`
 
 **Checkpoint**: US2 pode ser demonstrada somente com o catálogo instalado e não
 depende de ferramentas de ambiente, rede ou filesystem do target.
@@ -106,19 +106,19 @@ mismatch de versão deve falhar sem migração ou alteração do projeto.
 
 ### Tests and implementation for User Story 3
 
-- [ ] T016 [US3] Escrever testes RED para profile explicitamente desconhecido ou com case/whitespace diferentes, garantindo IDs válidos no erro, ausência de fallback e zero colaboradores executados em `tests/unit/core/test_init_project_use_case.py`
-- [ ] T017 [US3] Implementar erros acionáveis de resolução sem normalização ou fallback e garantir resolução antes de qualquer IO em `src/api_bootstrapper_cli/core/project_profiles.py` e `src/api_bootstrapper_cli/core/init_project_use_case.py`
-- [ ] T018 [P] [US3] Escrever testes RED com filesystem real para arquivo onde se espera diretório, diretório onde se espera arquivo e symlink gerenciado, comprovando ausência de outras criações em `tests/integration/test_project_profile_generation.py`
-- [ ] T019 [US3] Implementar preflight do manifesto e paths condicionais ao manager antes do scaffold em `src/api_bootstrapper_cli/core/project_profiles.py` e `src/api_bootstrapper_cli/core/init_project_use_case.py`
-- [ ] T020 [US3] Escrever testes RED para JSON inválido, schema não suportado, identifier/version mismatch e interrupção antes de colaboradores em `tests/unit/core/test_project_metadata.py` e `tests/unit/core/test_init_project_use_case.py`
-- [ ] T021 [US3] Implementar validação acionável da metadata, compatibilidade exata e bloqueio de migração automática em `src/api_bootstrapper_cli/core/project_metadata.py` e `src/api_bootstrapper_cli/core/init_project_use_case.py`
-- [ ] T022 [US3] Escrever testes RED para classificação de artifacts, preservação byte a byte de user-owned/`CREATE_ONLY`, merge aditivo idempotente com conteúdo não relacionado intacto, proteção de `.env.local`/`.env.testing` e criação apenas do que falta em `tests/integration/test_project_profile_generation.py`
-- [ ] T023 [US3] Implementar classificação `created/preserved/updated/skipped` e políticas `CREATE_ONLY`/`MERGE`/`REUSE` sem substituir conteúdo do usuário em `src/api_bootstrapper_cli/core/files.py` e `src/api_bootstrapper_cli/core/project_profiles.py`
-- [ ] T024 [US3] Escrever testes RED de falha por etapa, artifacts concluídos, ausência de metadata após sucesso incompleto e retry idempotente em `tests/unit/core/test_init_project_use_case.py` e `tests/integration/test_project_profile_generation.py`
-- [ ] T025 [US3] Implementar erro com etapa, artifacts concluídos e orientação de retry sem rollback em `src/api_bootstrapper_cli/core/init_project_use_case.py`
-- [ ] T026 [P] [US3] Escrever testes RED via `CliRunner` para mensagens de profile inválido, conflito, mismatch e falha parcial, sempre com profile, etapa e próximo passo em `tests/unit/commands/test_init.py`
-- [ ] T027 [US3] Implementar tradução e apresentação dos erros previsíveis sem ocultar a causa encadeada em `src/api_bootstrapper_cli/commands/init.py`
-- [ ] T028 [US3] Adicionar testes end-to-end para rejeição sem mutação, preservação byte a byte, retry parcial e incompatibilidade de versão usando limites externos controlados em `tests/e2e/test_cli_commands.py`
+- [X] T016 [US3] Escrever testes RED para profile explicitamente desconhecido ou com case/whitespace diferentes, garantindo IDs válidos no erro, ausência de fallback e zero colaboradores executados em `tests/unit/core/test_init_project_use_case.py`
+- [X] T017 [US3] Implementar erros acionáveis de resolução sem normalização ou fallback e garantir resolução antes de qualquer IO em `src/api_bootstrapper_cli/core/project_profiles.py` e `src/api_bootstrapper_cli/core/init_project_use_case.py`
+- [X] T018 [P] [US3] Escrever testes RED com filesystem real para arquivo onde se espera diretório, diretório onde se espera arquivo e symlink gerenciado, comprovando ausência de outras criações em `tests/integration/test_project_profile_generation.py`
+- [X] T019 [US3] Implementar preflight do manifesto e paths condicionais ao manager antes do scaffold em `src/api_bootstrapper_cli/core/project_profiles.py` e `src/api_bootstrapper_cli/core/init_project_use_case.py`
+- [X] T020 [US3] Escrever testes RED para JSON inválido, schema não suportado, identifier/version mismatch e interrupção antes de colaboradores em `tests/unit/core/test_project_metadata.py` e `tests/unit/core/test_init_project_use_case.py`
+- [X] T021 [US3] Implementar validação acionável da metadata, compatibilidade exata e bloqueio de migração automática em `src/api_bootstrapper_cli/core/project_metadata.py` e `src/api_bootstrapper_cli/core/init_project_use_case.py`
+- [X] T022 [US3] Escrever testes RED para classificação de artifacts, preservação byte a byte de user-owned/`CREATE_ONLY`, merge aditivo idempotente com conteúdo não relacionado intacto, proteção de `.env.local`/`.env.testing` e criação apenas do que falta em `tests/integration/test_project_profile_generation.py`
+- [X] T023 [US3] Implementar classificação `created/preserved/updated/skipped` e políticas `CREATE_ONLY`/`MERGE`/`REUSE` sem substituir conteúdo do usuário em `src/api_bootstrapper_cli/core/files.py` e `src/api_bootstrapper_cli/core/project_profiles.py`
+- [X] T024 [US3] Escrever testes RED de falha por etapa, artifacts concluídos, ausência de metadata após sucesso incompleto e retry idempotente em `tests/unit/core/test_init_project_use_case.py` e `tests/integration/test_project_profile_generation.py`
+- [X] T025 [US3] Implementar erro com etapa, artifacts concluídos e orientação de retry sem rollback em `src/api_bootstrapper_cli/core/init_project_use_case.py`
+- [X] T026 [P] [US3] Escrever testes RED via `CliRunner` para mensagens de profile inválido, conflito, mismatch e falha parcial, sempre com profile, etapa e próximo passo em `tests/unit/commands/test_init.py`
+- [X] T027 [US3] Implementar tradução e apresentação dos erros previsíveis sem ocultar a causa encadeada em `src/api_bootstrapper_cli/commands/init.py`
+- [X] T028 [US3] Adicionar testes end-to-end para rejeição sem mutação, preservação byte a byte, retry parcial e incompatibilidade de versão usando limites externos controlados em `tests/e2e/test_cli_commands.py`
 
 **Checkpoint**: Todas as user stories estão funcionais. Erros anteriores à escrita
 não alteram o target; falhas posteriores preservam artefatos seguros e orientam retry.
@@ -130,10 +130,10 @@ não alteram o target; falhas posteriores preservam artefatos seguros e orientam
 **Purpose**: Documentar o contrato entregue e executar os gates finais sem ampliar o
 escopo da feature.
 
-- [ ] T029 [P] Documentar seleção, listagem, metadata, retry e limites de profiles em `README.md`
-- [ ] T030 [P] Atualizar o fluxo real de `init`, catálogo, metadata e fronteiras de IO em `docs/architecture.md`
-- [ ] T031 Executar todos os cenários locais aplicáveis e corrigir somente divergências encontradas no guia `specs/001-project-profiles/quickstart.md`
-- [ ] T032 Executar `make format`, `make test`, `make check`, `make validate-skills` e `make build` definidos em `Makefile`, corrigindo apenas falhas causadas pela feature nos arquivos afetados
+- [X] T029 [P] Documentar seleção, listagem, metadata, retry e limites de profiles em `README.md`
+- [X] T030 [P] Atualizar o fluxo real de `init`, catálogo, metadata e fronteiras de IO em `docs/architecture.md`
+- [X] T031 Executar todos os cenários locais aplicáveis e corrigir somente divergências encontradas no guia `specs/001-project-profiles/quickstart.md`
+- [X] T032 Executar `make format`, `make test`, `make check`, `make validate-skills` e `make build` definidos em `Makefile`, corrigindo apenas falhas causadas pela feature nos arquivos afetados
 
 ---
 

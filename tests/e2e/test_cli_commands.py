@@ -6,6 +6,15 @@ import pytest
 from typer.testing import CliRunner
 
 from api_bootstrapper_cli.cli import app
+from api_bootstrapper_cli.core.init_project_use_case import (
+    InitializeProjectOutcome,
+    InitializeProjectRequest,
+    InitializeProjectUseCase,
+)
+from api_bootstrapper_cli.core.project_metadata import (
+    ProjectMetadata,
+    ProjectMetadataStore,
+)
 from api_bootstrapper_cli.core.shell import CommandResult, ShellError
 from tests.conftest import strip_ansi_codes
 
@@ -18,6 +27,151 @@ def _poetry_exec_success(*args, **kwargs) -> CommandResult:
     if command == ["poetry", "--version"]:
         return CommandResult(stdout="Poetry 1.7.0", stderr="", returncode=0)
     return CommandResult(stdout="", stderr="", returncode=0)
+
+
+@pytest.mark.e2e
+def test_should_list_profiles_without_mutating_sentinel_target(tmp_path: Path) -> None:
+    sentinel = tmp_path / "sentinel.txt"
+    sentinel.write_bytes(b"preserve these bytes")
+
+    result = runner.invoke(
+        app,
+        [
+            "init",
+            "--list-profiles",
+            "--path",
+            str(tmp_path),
+            "--profile",
+            "unknown-profile",
+            "--manager",
+            "unknown-manager",
+            "--no-install",
+        ],
+    )
+
+    assert result.exit_code == 0
+    assert "fastapi-postgres-api" in strip_ansi_codes(result.stdout)
+    assert sentinel.read_bytes() == b"preserve these bytes"
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["sentinel.txt"]
+
+
+@pytest.mark.e2e
+def test_should_reject_unknown_profile_without_creating_the_target(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "target"
+
+    result = runner.invoke(
+        app,
+        [
+            "init",
+            "--python",
+            "3.12.12",
+            "--profile",
+            "FastAPI-Postgres-API",
+            "--path",
+            str(target),
+            "--no-install",
+        ],
+    )
+
+    assert result.exit_code == 1
+    assert "FastAPI-Postgres-API" in strip_ansi_codes(result.stdout)
+    assert not target.exists()
+
+
+@pytest.mark.e2e
+def test_should_reject_profile_version_mismatch_without_mutating_the_target(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "target"
+    target.mkdir()
+    sentinel = target / "sentinel.txt"
+    sentinel.write_bytes(b"preserve these bytes")
+    ProjectMetadataStore().write(
+        target,
+        ProjectMetadata(
+            profile_identifier="fastapi-postgres-api",
+            profile_version="0.9.0",
+        ),
+    )
+    expected_files = {
+        path.name: path.read_bytes() for path in target.iterdir() if path.is_file()
+    }
+
+    result = runner.invoke(
+        app,
+        [
+            "init",
+            "--python",
+            "3.12.12",
+            "--path",
+            str(target),
+            "--no-install",
+        ],
+    )
+
+    assert result.exit_code == 1
+    assert "0.9.0" in strip_ansi_codes(result.stdout)
+    assert {
+        path.name: path.read_bytes() for path in target.iterdir() if path.is_file()
+    } == expected_files
+
+
+@pytest.mark.e2e
+def test_should_retry_partial_initialization_without_overwriting_user_content(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    fail_environment = True
+
+    def bootstrap_environment(_request: object) -> None:
+        nonlocal fail_environment
+        if fail_environment:
+            fail_environment = False
+            raise RuntimeError("environment tool is unavailable")
+
+    class ControlledInitializeProjectUseCase:
+        def __init__(self) -> None:
+            self._use_case = InitializeProjectUseCase(
+                bootstrap_environment=bootstrap_environment,
+                configure_pre_commit=lambda _root, _manager: None,
+            )
+
+        def execute(
+            self, request: InitializeProjectRequest
+        ) -> InitializeProjectOutcome:
+            return self._use_case.execute(request)
+
+    monkeypatch.setattr(
+        "api_bootstrapper_cli.commands.init.InitializeProjectUseCase",
+        ControlledInitializeProjectUseCase,
+    )
+    target = tmp_path / "target"
+    arguments = [
+        "init",
+        "--python",
+        "3.12.12",
+        "--manager",
+        "uv",
+        "--path",
+        str(target),
+        "--no-install",
+    ]
+
+    failed_result = runner.invoke(app, arguments)
+    assert failed_result.exit_code == 1
+    assert "Step: environment" in strip_ansi_codes(failed_result.stdout)
+    assert not (target / ".api-bootstrapper.json").exists()
+    makefile = target / "Makefile"
+    makefile.write_bytes(makefile.read_bytes() + b"\n# user-owned change\n")
+    expected_makefile = makefile.read_bytes()
+    (target / "Dockerfile").unlink()
+
+    retry_result = runner.invoke(app, arguments)
+
+    assert retry_result.exit_code == 0
+    assert makefile.read_bytes() == expected_makefile
+    assert (target / "Dockerfile").exists()
 
 
 @pytest.mark.e2e

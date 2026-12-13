@@ -1,3 +1,4 @@
+import pytest
 import typer
 from typer.testing import CliRunner
 
@@ -62,3 +63,21 @@ def test_should_show_bootstrap_env_options(expected_bootstrap_help):
 
     assert result.exit_code == 0
     assert normalize_help_lines(result.stdout) == expected_bootstrap_help
+
+
+@pytest.mark.parametrize(
+    ("top_level_command", "grouped_command"),
+    [
+        ("bootstrap-env", ["env", "bootstrap"]),
+        ("add-pre-commit", ["hooks", "add-pre-commit"]),
+        ("add-alembic", ["db", "add-alembic"]),
+    ],
+)
+def test_should_keep_top_level_commands_and_grouped_aliases_available(
+    top_level_command: str, grouped_command: list[str]
+):
+    top_level_result = runner.invoke(app, [top_level_command, "--help"])
+    grouped_result = runner.invoke(app, [*grouped_command, "--help"])
+
+    assert top_level_result.exit_code == 0
+    assert grouped_result.exit_code == 0

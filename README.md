@@ -375,6 +375,36 @@ api-bootstrapper init --python 3.12.12 --no-install
 
 See [`--manager` option](#-manager-option) below for choosing between pyenv+Poetry and uv.
 
+#### Project profiles and safe retries
+
+`init` applies the bundled `fastapi-postgres-api` profile at version `1.0.0` by
+default. Select it explicitly when automation benefits from making that choice
+visible:
+
+```bash
+api-bootstrapper init --python 3.12.12 --profile fastapi-postgres-api
+```
+
+List the installed profiles without requiring `--python` or touching the target:
+
+```bash
+api-bootstrapper init --list-profiles
+```
+
+After a successful initialization, `.api-bootstrapper.json` records the exact
+profile identifier and version. A later run accepts only that same installed
+version; it never migrates a project automatically.
+
+Retries preserve existing `CREATE_ONLY` content, update only the managed entries
+of `.gitignore`, and recreate missing profile artifacts. `.env.local` and
+`.env.testing` are always user-owned. If a run fails after scaffold creation, fix
+the reported step and rerun the same command; completed safe artifacts remain in
+place and metadata is written only after a fully successful run.
+
+Profiles are bundled and local in this release: custom templates, remote discovery,
+interactive selection, automatic migrations and rollback are outside the command's
+scope. Alembic remains opt-in through `api-bootstrapper add-alembic`.
+
 ---
 
 ### bootstrap-env
@@ -726,10 +756,10 @@ DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/app_db
 ```
 
 **Behavior:**
-- If `.env.example`, `.env.local`, or `.env.testing` already exist → adds `PYTHONDONTWRITEBYTECODE=1` if missing
-- If none exist → creates `.env.example` with the template above
-- If `.gitignore` exists → adds rules to exclude `.env` and `.env.local` (but allows `.env.example`)
-- If `.gitignore` doesn't exist → only creates `.env.example` (doesn't create `.gitignore`)
+- If `.env.example` exists, `init` preserves it unchanged.
+- Otherwise, `init` creates `.env.example` with the template above.
+- `.env.local` and `.env.testing` are user-owned and never read or modified by the profile.
+- If `.gitignore` exists, the profile adds only the managed IDE entries; it never creates a missing `.gitignore`.
 
 ### Generated pyproject.toml — pyenv + Poetry backend (`--manager pyenv`)
 

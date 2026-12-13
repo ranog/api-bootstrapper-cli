@@ -113,38 +113,19 @@ def update_python_constraint(pyproject_path: Path, python_version: str) -> bool:
 
 
 def create_env_example(project_root: Path) -> None:
-    """Create or update .env.example template file with PYTHONDONTWRITEBYTECODE=1.
+    """Create .env.example with PYTHONDONTWRITEBYTECODE=1 when it is absent.
 
     Logic:
-    - Checks if .env.example, .env.local, or .env.testing exist
-    - If any exist: ensures PYTHONDONTWRITEBYTECODE=1 is present
-    - If none exist: creates .env.example with PYTHONDONTWRITEBYTECODE=1
+    - Preserves an existing .env.example unchanged
+    - Never reads or updates .env.local or .env.testing
+    - Creates .env.example with PYTHONDONTWRITEBYTECODE=1 when absent
 
     Args:
         project_root: Directory where the file will be created or updated.
     """
-    env_files = [
-        project_root / ".env.example",
-        project_root / ".env.local",
-        project_root / ".env.testing",
-    ]
+    env_example_path = project_root / ".env.example"
 
-    # Find existing env files
-    existing_env_files = [f for f in env_files if f.exists()]
-
-    if existing_env_files:
-        # Check and update existing files
-        for env_file in existing_env_files:
-            content = read_text(env_file)
-            if "PYTHONDONTWRITEBYTECODE" not in content:
-                # Add the variable at the beginning
-                new_content = (
-                    "# Python Configuration\nPYTHONDONTWRITEBYTECODE=1\n\n" + content
-                )
-                write_text(env_file, new_content, overwrite=True)
-    else:
-        # Create new .env.example
-        env_example_path = project_root / ".env.example"
+    if not env_example_path.exists():
         content = """# Environment variables template
 # Copy this file to .env and fill in your actual values
 

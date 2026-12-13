@@ -41,7 +41,7 @@ acontece com `bootstrap-env`.
 |---|---|---|
 | Entradas | Registrar comandos, rotas e processo do servidor | `cli.py`, `api/app.py`, `api/server.py` |
 | Adaptadores | Converter opções ou payloads em chamadas da aplicação e apresentar resultados | `commands/`, `api/app.py` |
-| Aplicação | Definir requests, responses e coordenar casos de uso | `core/bootstrap_env_use_case.py` |
+| Aplicação | Definir requests, responses e coordenar casos de uso | `core/bootstrap_env_use_case.py`, `core/init_project_use_case.py` |
 | Serviços | Coordenar múltiplos contratos em um fluxo reutilizável | `core/environment_service.py` |
 | Managers | Encapsular uma ferramenta externa ou responsabilidade coesa | `core/*_manager.py` |
 | IO | Centralizar execução de processos e operações de arquivos | `core/shell.py`, `core/files.py` |
@@ -105,19 +105,36 @@ CLI e HTTP.
 
 ## Fluxo atual do init
 
-O comando `init` executa seis passos:
+`init` é um adaptador Typer para o `InitializeProjectUseCase`. O catálogo local
+`ProfileCatalog` contém o profile padrão `fastapi-postgres-api` na versão `1.0.0`;
+identificadores são exatos e não há descoberta remota, plugins ou seleção
+interativa.
 
-1. cria estrutura, testes e Makefile;
-2. chama o comando `bootstrap-env`;
-3. cria Dockerfile e Docker Compose;
-4. cria `.env.example`;
-5. atualiza `.gitignore`;
-6. chama o comando `add-pre-commit`.
+`init --list-profiles` é uma ação eager e terminal: apenas lê o catálogo, não exige
+`--python` e não toca no target. Para inicialização, o adaptador resolve o profile,
+apresenta seu resumo e cria `InitializeProjectRequest` com path, versão de Python,
+manager, instalação e seleção explícita ou implícita.
 
-Hoje esse comando acessa `core/files.py` diretamente e chama outros commands. Isso é
-uma exceção conhecida: o fluxo funciona, mas não pode ser reutilizado pela API sem
-acoplamento à Typer e ao output Rich. Uma evolução futura deve mover a coordenação
-para um use case, preservando o contrato público do comando.
+O use case executa, nesta ordem:
+
+1. resolve o profile e valida a metadata existente;
+2. faz preflight do manifesto de paths gerenciados;
+3. aplica o scaffold do profile;
+4. delega ambiente a `BootstrapEnvironmentUseCase`;
+5. configura pre-commit;
+6. grava `.api-bootstrapper.json` atomicamente por último.
+
+`ProjectMetadataStore` é a fronteira de IO da metadata. Ela aceita somente o schema
+v1 e o mesmo identifier/versão do profile instalado; mismatch ou schema inválido
+interrompem o fluxo antes de mutação. Falhas após o scaffold levantam
+`InitializationFailure`, conservam artefatos seguros e orientam retry; não há
+rollback automático.
+
+O manifesto do profile distingue `CREATE_ONLY`, `MERGE` e `REUSE`. Conteúdo
+existente de `CREATE_ONLY` é preservado, `.gitignore` recebe somente entradas
+aditivas e `.env.local`/`.env.testing` nunca são gerenciados. `core/files.py`
+mantém os geradores concretos, enquanto `core/project_profiles.py` declara o
+contrato, preflight e classificação observável de artifacts.
 
 ## Outros comandos
 
@@ -168,10 +185,10 @@ comportamento.
 
 ### Filesystem
 
-`core/files.py` concentra operações de leitura, escrita e geração. Atualmente ele
-também contém templates extensos do projeto FastAPI, Makefile, Docker e Compose.
-Essa concentração é funcional, mas será uma zona de impacto importante para
-profiles. A extração só deve ocorrer junto de um contrato de profile aprovado.
+`core/files.py` concentra operações de leitura, escrita e os geradores concretos do
+scaffold FastAPI, Makefile, Docker e Compose. `core/project_profiles.py` é a
+fronteira que declara quais desses paths são gerenciados, suas políticas de escrita
+e a classificação `created`/`preserved`/`updated`/`skipped`.
 
 `VSCodeWriter` preserva configurações existentes e realiza escrita atômica do JSON.
 `SkillsInstaller` usa recursos empacotados e copia distribuições completas para o
@@ -234,18 +251,20 @@ aplicação e não deve ser chamado por uma rota.
 
 ### Novo profile
 
-Profiles ainda não possuem contrato implementado. A primeira feature deve definir
-versão, arquivos, variáveis, dependências, validações e comportamento de erro antes
-de extrair os templates atuais. O comportamento padrão de `init` deve permanecer
-compatível.
+Um novo profile deve ser uma definição imutável no catálogo instalado, com
+identifier lowercase kebab-case, versão `MAJOR.MINOR.PATCH`, propósito,
+capacidades, manifesto de paths e scaffold callable. O catálogo deve manter um
+default resolvível e determinístico. A adição não autoriza discovery remoto,
+templates arbitrários, migração automática nem mudança do contrato do profile
+existente.
 
 ## Dívidas e zonas de impacto conhecidas
 
 | Área | Estado atual | Direção segura |
 |---|---|---|
-| `init` | coordena IO e chama commands | extrair coordenação quando profiles forem implementados |
+| `init` | adaptador fino para catálogo e use case | preservar opções públicas e manter regras no core |
 | Commands | `add-pre-commit` acessa `_detect_manager` | expor resultado público suficiente no manager |
-| `files.py` | mistura primitivas de IO e templates | separar somente a partir do contrato de profile |
+| `files.py` | contém primitivas de IO e templates do scaffold | evoluir somente junto do manifesto do profile |
 | DTOs | apenas `bootstrap-env` possui request/response explícitos | adicionar quando houver reutilização ou contrato relevante |
 | Erros | tradução varia por command | padronizar mensagens e categorias de forma incremental |
 | Testes | existem testes de membros privados | migrar para efeitos observáveis ao tocar cada fluxo |
@@ -253,15 +272,9 @@ compatível.
 Essas dívidas não exigem uma reescrita em camadas. Cada correção deve acompanhar uma
 feature concreta, com teste de caracterização e preservação dos contratos públicos.
 
-## Impacto esperado da feature de profiles
+## Limites dos profiles
 
-A especificação de profiles provavelmente afetará:
-
-- o contrato público de `init`, com uma opção aditiva;
-- a coordenação hoje localizada em `commands/init.py`;
-- os templates e geradores de `core/files.py`;
-- testes unitários, de integração e end-to-end do scaffold;
-- README e exemplos de uso.
-
-Ela não deve exigir alterações imediatas na API HTTP, nos managers de ambiente ou
-no sistema de plugins. Essas expansões precisam de requisitos próprios.
+Profiles são locais e empacotados. A feature não altera a API HTTP, não adiciona
+endpoint de profile, não executa migrations de profile, não controla concorrência
+no mesmo target e não faz rollback de ferramentas externas. Essas expansões exigem
+uma especificação própria.

@@ -1,54 +1,73 @@
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
 import pytest
 from typer.testing import CliRunner
 
 from api_bootstrapper_cli.cli import app
+from api_bootstrapper_cli.core.init_project_use_case import (
+    InitializationFailure,
+    InitializeProjectOutcome,
+)
+from api_bootstrapper_cli.core.project_metadata import (
+    ProjectMetadata,
+    ProjectMetadataStore,
+)
+from api_bootstrapper_cli.core.project_profiles import ArtifactResult, ArtifactState
 from tests.conftest import strip_ansi_codes
 
 
 runner = CliRunner()
 
 
-@pytest.fixture(autouse=True)
-def cleanup_generated_dockerfile():
-    project_root = Path.cwd()
-    generated_paths = [
-        project_root / "Dockerfile",
-        project_root / "docker-compose.yml",
-        project_root / "src" / "main.py",
-        project_root / "src" / "database.py",
-        project_root / "src" / "models.py",
-        project_root / "src" / "schemas.py",
-        project_root / "tests" / "__init__.py",
-        project_root / "tests" / "unit" / "__init__.py",
-        project_root / "tests" / "integration" / "__init__.py",
-        project_root / "tests" / "integration" / "test_api_flow.py",
-        project_root / "tests" / "e2e" / "__init__.py",
-    ]
-    existed_before = {path: path.exists() for path in generated_paths}
+def stub_initialize_project_use_case(
+    monkeypatch: pytest.MonkeyPatch, target: Path
+) -> None:
+    outcome = InitializeProjectOutcome(
+        profile_identifier="fastapi-postgres-api",
+        profile_version="1.0.0",
+        metadata_path=target / ".api-bootstrapper.json",
+        artifacts=(),
+        next_steps=("Inspect .api-bootstrapper.json.",),
+    )
 
-    yield
+    class FakeInitializeProjectUseCase:
+        def execute(self, _request: object) -> InitializeProjectOutcome:
+            return outcome
 
-    for path in generated_paths:
-        if not existed_before[path] and path.exists():
-            path.unlink()
+    monkeypatch.setattr(
+        "api_bootstrapper_cli.commands.init.InitializeProjectUseCase",
+        FakeInitializeProjectUseCase,
+    )
 
 
-def test_should_show_init_help():
+def test_should_show_init_help() -> None:
     result = runner.invoke(app, ["init", "--help"])
     output = strip_ansi_codes(result.stdout)
 
     assert result.exit_code == 0
     assert "Initialize a complete Python project" in output
     assert "--python" in output
+    assert "-p" in output
     assert "--path" in output
 
 
-def test_should_show_command_in_help():
+def test_should_show_profile_option_in_init_help() -> None:
+    result = runner.invoke(app, ["init", "--help"])
+
+    assert result.exit_code == 0
+    assert "--profile" in strip_ansi_codes(result.stdout)
+
+
+def test_should_show_list_profiles_option_in_init_help() -> None:
+    result = runner.invoke(app, ["init", "--help"])
+
+    assert result.exit_code == 0
+    assert "--list-profiles" in strip_ansi_codes(result.stdout)
+
+
+def test_should_show_command_in_help() -> None:
     result = runner.invoke(app, ["--help"])
     output = strip_ansi_codes(result.stdout)
 
@@ -56,173 +75,221 @@ def test_should_show_command_in_help():
     assert "init" in output
 
 
-@patch("api_bootstrapper_cli.commands.init.bootstrap_env")
-@patch("api_bootstrapper_cli.commands.init.add_pre_commit")
-def test_should_call_bootstrap_and_pre_commit(
-    mock_pre_commit: MagicMock, mock_bootstrap: MagicMock, tmp_path: Path
-):
-    result = runner.invoke(
-        app, ["init", "--python", "3.12.12", "--path", str(tmp_path)]
-    )
-
-    assert result.exit_code == 0
-    mock_bootstrap.assert_called_once()
-    mock_pre_commit.assert_called_once()
-
-
-@patch("api_bootstrapper_cli.commands.init.bootstrap_env")
-@patch("api_bootstrapper_cli.commands.init.add_pre_commit")
-def test_should_pass_python_version_to_bootstrap(
-    mock_pre_commit: MagicMock, mock_bootstrap: MagicMock, tmp_path: Path
-):
-    runner.invoke(app, ["init", "--python", "3.13.9", "--path", str(tmp_path)])
-
-    call_kwargs = mock_bootstrap.call_args.kwargs
-    assert call_kwargs["python_version"] == "3.13.9"
-
-
-@patch("api_bootstrapper_cli.commands.init.bootstrap_env")
-@patch("api_bootstrapper_cli.commands.init.add_pre_commit")
-def test_should_pass_path_to_both_commands(
-    mock_pre_commit: MagicMock, mock_bootstrap: MagicMock, tmp_path: Path
-):
-    runner.invoke(app, ["init", "--python", "3.12.12", "--path", str(tmp_path)])
-
-    bootstrap_kwargs = mock_bootstrap.call_args.kwargs
-    pre_commit_kwargs = mock_pre_commit.call_args.kwargs
-
-    assert bootstrap_kwargs["path"] == tmp_path
-    assert pre_commit_kwargs["path"] == tmp_path
-
-
-@patch("api_bootstrapper_cli.commands.init.bootstrap_env")
-@patch("api_bootstrapper_cli.commands.init.add_pre_commit")
-def test_should_pass_install_flag_to_bootstrap(
-    mock_pre_commit: MagicMock, mock_bootstrap: MagicMock, tmp_path: Path
-):
-    runner.invoke(
-        app, ["init", "--python", "3.12.12", "--path", str(tmp_path), "--no-install"]
-    )
-
-    call_kwargs = mock_bootstrap.call_args.kwargs
-    assert call_kwargs["install"] is False
-
-
-@patch("api_bootstrapper_cli.commands.init.bootstrap_env")
-@patch("api_bootstrapper_cli.commands.init.add_pre_commit")
-def test_should_show_success_message(
-    mock_pre_commit: MagicMock, mock_bootstrap: MagicMock, tmp_path: Path
-):
-    result = runner.invoke(
-        app, ["init", "--python", "3.12.12", "--path", str(tmp_path)]
-    )
-    output = strip_ansi_codes(result.stdout)
-
-    assert result.exit_code == 0
-    assert "Project initialized successfully" in output
-    assert "Next steps:" in output
-
-
-@patch("api_bootstrapper_cli.commands.init.bootstrap_env")
-@patch("api_bootstrapper_cli.commands.init.add_pre_commit")
-def test_should_create_makefile_during_init(
-    mock_pre_commit: MagicMock, mock_bootstrap: MagicMock, tmp_path: Path
-):
-    result = runner.invoke(
-        app, ["init", "--python", "3.12.12", "--path", str(tmp_path)]
-    )
-
-    assert result.exit_code == 0
-    assert (tmp_path / "Makefile").exists()
-
-
-@patch("api_bootstrapper_cli.commands.init.bootstrap_env")
-@patch("api_bootstrapper_cli.commands.init.add_pre_commit")
-def test_should_create_docker_compose_during_init(
-    mock_pre_commit: MagicMock, mock_bootstrap: MagicMock, tmp_path: Path
-):
-    result = runner.invoke(
-        app, ["init", "--python", "3.12.12", "--path", str(tmp_path)]
-    )
-
-    assert result.exit_code == 0
-    assert (tmp_path / "docker-compose.yml").exists()
-
-
-@patch("api_bootstrapper_cli.commands.init.bootstrap_env")
-@patch("api_bootstrapper_cli.commands.init.add_pre_commit")
-def test_should_show_progress_steps(
-    mock_pre_commit: MagicMock, mock_bootstrap: MagicMock, tmp_path: Path
-):
-    result = runner.invoke(
-        app, ["init", "--python", "3.12.12", "--path", str(tmp_path)]
-    )
-    output = strip_ansi_codes(result.stdout)
-
-    assert "Step 1/6" in output
-    assert "Creating project structure" in output
-    assert "Step 2/6" in output
-    assert "Setting up Python environment" in output
-    assert "Step 3/6" in output
-    assert "Creating Dockerfile" in output
-    assert "Step 4/6" in output
-    assert "Setting up environment file" in output
-    assert "Step 5/6" in output
-    assert "Checking .gitignore" in output
-    assert "Step 6/6" in output
-    assert "Configuring pre-commit hooks" in output
-
-
-@patch("api_bootstrapper_cli.commands.init.bootstrap_env")
-@patch("api_bootstrapper_cli.commands.init.add_pre_commit")
-def test_should_handle_bootstrap_failure(
-    mock_pre_commit: MagicMock, mock_bootstrap: MagicMock, tmp_path: Path
-):
-    mock_bootstrap.side_effect = Exception("Bootstrap failed")
-
-    result = runner.invoke(
-        app, ["init", "--python", "3.12.12", "--path", str(tmp_path)]
-    )
-    output = strip_ansi_codes(result.stdout)
-
-    assert result.exit_code == 1
-    assert "Initialization failed" in output
-    mock_pre_commit.assert_not_called()
-
-
-@patch("api_bootstrapper_cli.commands.init.bootstrap_env")
-@patch("api_bootstrapper_cli.commands.init.add_pre_commit")
-def test_should_handle_pre_commit_failure(
-    mock_pre_commit: MagicMock, mock_bootstrap: MagicMock, tmp_path: Path
-):
-    mock_pre_commit.side_effect = Exception("Pre-commit failed")
-
-    result = runner.invoke(
-        app, ["init", "--python", "3.12.12", "--path", str(tmp_path)]
-    )
-    output = strip_ansi_codes(result.stdout)
-
-    assert result.exit_code == 1
-    assert "Initialization failed" in output
-
-
-def test_should_require_python_argument():
+def test_should_require_python_argument() -> None:
     result = runner.invoke(app, ["init"])
 
-    assert result.exit_code != 0
+    assert result.exit_code == 2
+    assert "Missing option '--python'" in strip_ansi_codes(result.stderr)
 
 
-@patch("api_bootstrapper_cli.commands.init.bootstrap_env")
-@patch("api_bootstrapper_cli.commands.init.add_pre_commit")
-def test_should_use_current_directory_by_default(
-    mock_pre_commit: MagicMock, mock_bootstrap: MagicMock
-):
-    with runner.isolated_filesystem():
-        isolated_cwd = Path.cwd().resolve()
-        runner.invoke(app, ["init", "--python", "3.12.12"])
+@pytest.mark.parametrize(
+    ("manager", "install", "use_explicit_path"),
+    [
+        ("pyenv", True, True),
+        ("pyenv", False, False),
+        ("uv", True, False),
+        ("uv", False, True),
+    ],
+)
+def test_should_accept_existing_manager_install_and_path_matrix(
+    manager: str,
+    install: bool,
+    use_explicit_path: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "explicit-target" if use_explicit_path else tmp_path
+    arguments = ["init", "--python", "3.12.12", "--manager", manager]
+    arguments.append("--install" if install else "--no-install")
+    stub_initialize_project_use_case(monkeypatch, target)
 
-    bootstrap_kwargs = mock_bootstrap.call_args.kwargs
-    pre_commit_kwargs = mock_pre_commit.call_args.kwargs
+    if use_explicit_path:
+        arguments.extend(["--path", str(target)])
+    else:
+        monkeypatch.chdir(target)
 
-    assert bootstrap_kwargs["path"] == isolated_cwd
-    assert pre_commit_kwargs["path"] == isolated_cwd
+    result = runner.invoke(app, arguments)
+
+    assert result.exit_code == 0
+    assert "Project initialized successfully" in strip_ansi_codes(result.stdout)
+
+
+@pytest.mark.parametrize(
+    "profile_arguments", [[], ["--profile", "fastapi-postgres-api"]]
+)
+def test_should_show_selected_profile_before_success_without_confirmation(
+    profile_arguments: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    stub_initialize_project_use_case(monkeypatch, tmp_path)
+
+    result = runner.invoke(
+        app,
+        [
+            "init",
+            "--python",
+            "3.12.12",
+            "--path",
+            str(tmp_path),
+            *profile_arguments,
+        ],
+    )
+    output = strip_ansi_codes(result.stdout)
+
+    assert result.exit_code == 0
+    assert "Selected profile: fastapi-postgres-api (1.0.0)" in output
+    assert output.index("Selected profile:") < output.index(
+        "Project initialized successfully"
+    )
+    assert "Metadata: .api-bootstrapper.json" in output
+    assert "Confirm" not in output
+
+
+def test_should_list_profiles_without_creation_inputs_or_target_mutation(
+    tmp_path: Path,
+) -> None:
+    sentinel = tmp_path / "sentinel.txt"
+    sentinel.write_text("unchanged", encoding="utf-8")
+
+    result = runner.invoke(
+        app,
+        [
+            "init",
+            "--list-profiles",
+            "--path",
+            str(tmp_path),
+            "--manager",
+            "unknown-manager",
+        ],
+    )
+    output = strip_ansi_codes(result.stdout)
+
+    assert result.exit_code == 0
+    assert "fastapi-postgres-api" in output
+    assert "1.0.0" in output
+    assert "[default]" in output
+    assert sentinel.read_text(encoding="utf-8") == "unchanged"
+
+
+def test_should_explain_invalid_profile_with_a_validation_step_and_next_step(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "target"
+
+    result = runner.invoke(
+        app,
+        [
+            "init",
+            "--python",
+            "3.12.12",
+            "--profile",
+            "FastAPI-Postgres-API",
+            "--path",
+            str(target),
+            "--no-install",
+        ],
+    )
+    output = strip_ansi_codes(result.stdout)
+
+    assert result.exit_code == 1
+    assert "FastAPI-Postgres-API" in output
+    assert "Step: validation" in output
+    assert "Next step:" in output
+    assert not target.exists()
+
+
+def test_should_explain_partial_failure_with_profile_step_and_next_step(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    class FailingInitializeProjectUseCase:
+        def execute(self, _request: object) -> InitializeProjectOutcome:
+            raise InitializationFailure(
+                profile_identifier="fastapi-postgres-api",
+                step="environment",
+                completed_artifacts=(
+                    ArtifactResult(Path("src/main.py"), ArtifactState.CREATED),
+                ),
+                retry_hint="Resolve the environment issue and retry the command.",
+            )
+
+    monkeypatch.setattr(
+        "api_bootstrapper_cli.commands.init.InitializeProjectUseCase",
+        FailingInitializeProjectUseCase,
+    )
+
+    result = runner.invoke(
+        app,
+        [
+            "init",
+            "--python",
+            "3.12.12",
+            "--path",
+            str(tmp_path),
+            "--no-install",
+        ],
+    )
+    output = strip_ansi_codes(result.stdout)
+
+    assert result.exit_code == 1
+    assert "Profile: fastapi-postgres-api" in output
+    assert "Step: environment" in output
+    assert "Next step: Resolve the environment issue and retry the command." in output
+
+
+def test_should_explain_path_conflict_with_profile_step_and_next_step(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "target"
+    target.mkdir()
+    (target / "src").write_text("not a directory", encoding="utf-8")
+
+    result = runner.invoke(
+        app,
+        [
+            "init",
+            "--python",
+            "3.12.12",
+            "--path",
+            str(target),
+            "--no-install",
+        ],
+    )
+    output = strip_ansi_codes(result.stdout)
+
+    assert result.exit_code == 1
+    assert "src" in output
+    assert "Profile: default" in output
+    assert "Step: validation" in output
+    assert "Next step:" in output
+
+
+def test_should_explain_metadata_mismatch_with_profile_step_and_next_step(
+    tmp_path: Path,
+) -> None:
+    ProjectMetadataStore().write(
+        tmp_path,
+        ProjectMetadata(
+            profile_identifier="fastapi-postgres-api",
+            profile_version="0.9.0",
+        ),
+    )
+
+    result = runner.invoke(
+        app,
+        [
+            "init",
+            "--python",
+            "3.12.12",
+            "--path",
+            str(tmp_path),
+            "--no-install",
+        ],
+    )
+    output = strip_ansi_codes(result.stdout)
+
+    assert result.exit_code == 1
+    assert "0.9.0" in output
+    assert "Profile: default" in output
+    assert "Step: validation" in output
+    assert "Next step:" in output

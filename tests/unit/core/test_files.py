@@ -249,7 +249,7 @@ def test_create_env_example_should_create_template_file(tmp_path: Path):
     assert "DATABASE_URL=postgresql+psycopg://" in content
 
 
-def test_create_env_example_should_add_variable_to_existing(tmp_path: Path):
+def test_create_env_example_should_preserve_existing_template(tmp_path: Path):
     env_example = tmp_path / ".env.example"
     original_content = "# Custom content\nMY_VAR=value\n"
     env_example.write_text(original_content)
@@ -257,9 +257,7 @@ def test_create_env_example_should_add_variable_to_existing(tmp_path: Path):
     create_env_example(tmp_path)
 
     content = env_example.read_text()
-    assert "PYTHONDONTWRITEBYTECODE=1" in content
-    assert "MY_VAR=value" in content
-    assert content.startswith("# Python Configuration")
+    assert content == original_content
 
 
 def test_create_env_example_should_not_duplicate_variable(tmp_path: Path):
@@ -274,26 +272,24 @@ def test_create_env_example_should_not_duplicate_variable(tmp_path: Path):
     assert content == original_content
 
 
-def test_create_env_example_should_handle_env_local(tmp_path: Path):
+def test_create_env_example_should_preserve_env_local(tmp_path: Path):
     env_local = tmp_path / ".env.local"
     env_local.write_text("DATABASE_URL=localhost\n")
 
     create_env_example(tmp_path)
 
     content = env_local.read_text()
-    assert "PYTHONDONTWRITEBYTECODE=1" in content
-    assert "DATABASE_URL=localhost" in content
+    assert content == "DATABASE_URL=localhost\n"
 
 
-def test_create_env_example_should_handle_env_testing(tmp_path: Path):
+def test_create_env_example_should_preserve_env_testing(tmp_path: Path):
     env_testing = tmp_path / ".env.testing"
     env_testing.write_text("TEST_MODE=true\n")
 
     create_env_example(tmp_path)
 
     content = env_testing.read_text()
-    assert "PYTHONDONTWRITEBYTECODE=1" in content
-    assert "TEST_MODE=true" in content
+    assert content == "TEST_MODE=true\n"
 
 
 def test_update_gitignore_should_do_nothing_if_not_exists(tmp_path: Path):
