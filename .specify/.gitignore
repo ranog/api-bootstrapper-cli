@@ -1,0 +1,8 @@
+# Machine-local Spec Kit state — not meant to be shared.
+
+# Local pointer to the current feature directory. It is rewritten whenever the
+# active feature changes, so each checkout or worktree keeps its own selection.
+feature.json
+
+# Per-machine extension configuration overrides.
+extensions/*/local-config.yml

@@ -1,8 +1,12 @@
-# Fluxo local do Spec Kit no `dta-events` --- estratégia de modelos e sessões
+# Fluxo compartilhado do Spec Kit no `api-bootstrapper-cli` --- modelos e sessões
 
-Este guia complementa o fluxo local do Spec Kit com uma estratégia
+Este guia complementa o fluxo compartilhado do Spec Kit com uma estratégia
 explícita de troca de modelos e sessões para equilibrar qualidade,
 independência de revisão e consumo de recursos.
+
+Ele segue a política definida em `SPEC_KIT_WORKFLOW.md`: a infraestrutura em
+`.specify/` e os artefatos em `specs/` são versionados, enquanto
+`.specify/feature.json` permanece local a cada checkout ou worktree.
 
 ## Estratégia de modelos e sessões
 

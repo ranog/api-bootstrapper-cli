@@ -1,17 +1,23 @@
-# Fluxo local do Spec Kit no `dta-events`
+# Fluxo compartilhado do Spec Kit no `api-bootstrapper-cli`
 
-Este guia descreve como iniciar e executar uma nova task usando o Spec Kit apenas
-localmente. Os artefatos em `.specify/` e `specs/` estão ignorados pelo Git e não
-devem ser enviados ao GitHub.
+Este guia descreve como iniciar, revisar e entregar uma nova task usando o Spec Kit
+como parte do fluxo versionado do projeto.
+
+A infraestrutura em `.specify/` e os artefatos das features em `specs/` são
+versionados. Somente o estado da feature ativa em `.specify/feature.json` e as
+configurações locais de extensões ficam ignorados pelo Git.
 
 ## Princípios do fluxo
 
 - Não executar novamente `specify init` para cada task.
 - Reutilizar a constituição em `.specify/memory/constitution.md`.
+- Versionar mudanças na constituição, templates, scripts e guias em `.specify/`.
 - Criar uma pasta independente em `specs/` para cada feature.
+- Versionar `spec.md`, `plan.md`, `tasks.md` e os demais artefatos relevantes.
+- Manter somente `.specify/feature.json` como estado local da feature ativa.
 - Confirmar a feature ativa antes de executar os comandos seguintes.
 - Revisar e aprovar os artefatos antes de alterar código da aplicação.
-- Não usar `$speckit-taskstoissues`, pois o trabalho deve permanecer local.
+- Usar `$speckit-taskstoissues` somente quando GitHub Issues for o tracker aprovado.
 
 ## 1. Preparar a nova task
 
@@ -263,7 +269,7 @@ $speckit-converge
 Repetir até não restarem lacunas obrigatórias entre implementação, `spec.md`,
 `plan.md` e `tasks.md`.
 
-## 11. Encerrar localmente
+## 11. Encerrar e entregar
 
 Revisar e registrar:
 
@@ -274,7 +280,15 @@ Revisar e registrar:
 - verificações que não rodaram, falharam ou ficaram bloqueadas;
 - riscos residuais e dependências externas.
 
-Como o fluxo é local, não é necessário criar issue, commit, push ou pull request.
+Os artefatos aprovados em `specs/`, o código da aplicação e eventuais mudanças na
+infraestrutura `.specify/` seguem o fluxo Git normal do projeto. Eles devem ser
+entregues em commits atômicos e revisados no mesmo pull request da feature ou em um
+pull request de planejamento explicitamente relacionado.
+
+`.specify/feature.json` nunca deve entrar no commit, pois representa apenas a
+seleção ativa de cada checkout ou worktree. Nenhuma decisão necessária para
+implementar, revisar ou operar a feature pode existir somente no histórico da
+conversa.
 
 ## Referência rápida
 
