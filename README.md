@@ -257,6 +257,7 @@ Available skills:
 - `api-bootstrapper-implement-feature-tdd`
 - `api-bootstrapper-refactor-safely`
 - `api-bootstrapper-add-tool-support`
+- `api-bootstrapper-add-project-profile`
 - `api-bootstrapper-prepare-pr`
 - `api-bootstrapper-execute-task-universal`
 

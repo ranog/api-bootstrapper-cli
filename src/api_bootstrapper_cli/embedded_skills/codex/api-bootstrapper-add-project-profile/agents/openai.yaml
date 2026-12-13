@@ -1,0 +1,4 @@
+interface:
+  display_name: "API Bootstrapper Add Project Profile"
+  short_description: "Add or evolve bundled project profiles safely."
+  default_prompt: "Use $api-bootstrapper-add-project-profile to add a bundled project profile with versioned metadata and idempotent generation."

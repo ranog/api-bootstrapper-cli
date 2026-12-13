@@ -21,6 +21,7 @@ SKILL_NAMES: tuple[str, ...] = (
     "api-bootstrapper-create-tests",
     "api-bootstrapper-debug-issue",
     "api-bootstrapper-add-tool-support",
+    "api-bootstrapper-add-project-profile",
     "api-bootstrapper-review-code",
     "api-bootstrapper-prepare-pr",
     "api-bootstrapper-execute-task-universal",
@@ -108,6 +109,11 @@ CODEX_INTERFACE: dict[str, dict[str, str]] = {
         "display_name": "API Bootstrapper Add Tool Support",
         "short_description": "Add support for new external tools with managers and services.",
         "default_prompt": "Use $api-bootstrapper-add-tool-support to add support for this external tool in the CLI architecture.",
+    },
+    "api-bootstrapper-add-project-profile": {
+        "display_name": "API Bootstrapper Add Project Profile",
+        "short_description": "Add or evolve bundled project profiles safely.",
+        "default_prompt": "Use $api-bootstrapper-add-project-profile to add a bundled project profile with versioned metadata and idempotent generation.",
     },
     "api-bootstrapper-review-code": {
         "display_name": "API Bootstrapper Review Code",

@@ -120,6 +120,14 @@ def test_should_validate_skills_smoke_contracts() -> None:
     assert errors == []
 
 
+def test_should_register_project_profile_skill_for_distribution() -> None:
+    skill_name = "api-bootstrapper-add-project-profile"
+
+    assert skill_name in skills_validation.SKILL_NAMES
+    assert skill_name in skills_validation.CODEX_INTERFACE
+    assert f"${skill_name}" in render_openai_yaml(skill_name)
+
+
 def test_should_parse_frontmatter_with_valid_content() -> None:
     parsed = parse_frontmatter(
         "---\nname: my-skill\ndescription: do stuff\n---\n# body\n"
