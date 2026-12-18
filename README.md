@@ -251,6 +251,8 @@ Available skills:
 - `api-bootstrapper-create-tests`
 - `api-bootstrapper-debug-issue`
 - `api-bootstrapper-review-code`
+- `api-bootstrapper-pr-review`
+- `api-bootstrapper-post-implementation-review`
 - `api-bootstrapper-prepare-task`
 - `api-bootstrapper-staff-review`
 - `api-bootstrapper-understand-system`
@@ -274,6 +276,8 @@ Keep both trees in sync with:
 make sync-skills
 make validate-skills
 ```
+
+For a full review of the current branch's GitHub PR, invoke `$api-bootstrapper-pr-review` and state whether replies in the PR are authorized. For an audit of an already implemented change with targeted Mutmut analysis and no PR changes, invoke `$api-bootstrapper-post-implementation-review`.
 
 ### Two Ways to Use This CLI
 
@@ -1183,6 +1187,18 @@ poetry run pytest -m unit
 poetry run pytest -m integration
 poetry run pytest -m e2e
 ```
+
+### Mutation testing
+
+Mutmut checks whether the unit tests detect small changes in the code under `src/api_bootstrapper_cli/`. Install the development dependencies first, then run:
+
+```bash
+make test-mutation
+poetry run mutmut results
+poetry run mutmut browse
+```
+
+To work on one module, pass its name directly to mutmut, for example `poetry run mutmut run "api_bootstrapper_cli.core.project_metadata*"`. Results are stored in the ignored `mutants/` directory. Mutation testing can take longer than the regular test suite and is run on demand.
 
 ### Code quality
 

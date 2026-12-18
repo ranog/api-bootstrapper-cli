@@ -89,6 +89,23 @@ def test_should_install_all_agentskills_to_target_directory(tmp_path: Path) -> N
         assert not (target_root / skill_name / "agents" / "openai.yaml").exists()
 
 
+@pytest.mark.parametrize("install_skills", [install_codex_skills, install_agentskills])
+def test_should_install_review_workflow_skills_with_full_instructions(
+    install_skills, tmp_path: Path
+) -> None:
+    result = install_skills(target_root=tmp_path)
+
+    expected_workflows = {
+        "api-bootstrapper-pr-review": "## 10. Respostas automáticas no GitHub",
+        "api-bootstrapper-post-implementation-review": "## 3. Mutation Testing com Mutmut",
+    }
+    for skill_name, expected_heading in expected_workflows.items():
+        assert skill_name in result.installed_skills
+        workflow = tmp_path / skill_name / "references" / "workflow.md"
+        assert workflow.is_file()
+        assert expected_heading in workflow.read_text(encoding="utf-8")
+
+
 def test_should_overwrite_existing_skill_when_overwrite_enabled(tmp_path: Path) -> None:
     source_root = tmp_path / "source"
     target_root = tmp_path / "target"

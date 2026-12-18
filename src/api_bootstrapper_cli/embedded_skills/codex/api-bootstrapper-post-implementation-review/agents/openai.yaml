@@ -1,0 +1,4 @@
+interface:
+  display_name: "API Bootstrapper Post Implementation Review"
+  short_description: "Audit completed changes and investigate Mutmut survivors."
+  default_prompt: "Use $api-bootstrapper-post-implementation-review to audit this completed implementation and its tests with targeted Mutmut. Fix justified gaps and report. Do not commit, push, or modify the PR."

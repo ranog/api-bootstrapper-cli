@@ -1,4 +1,4 @@
-.PHONY: help install run-api test test-cov test-unit test-integration test-e2e lint format format-check type-check check build pre-commit sync-skills validate-skills clean
+.PHONY: help install run-api test test-cov test-unit test-integration test-e2e test-mutation lint format format-check type-check check build pre-commit sync-skills validate-skills clean
 
 help:
 	@echo "Available commands:"
@@ -9,6 +9,7 @@ help:
 	@echo "  make test-unit        - Run only unit tests"
 	@echo "  make test-integration - Run only integration tests"
 	@echo "  make test-e2e         - Run only e2e tests"
+	@echo "  make test-mutation    - Run mutmut against the unit test suite"
 	@echo "  make lint             - Check code with ruff"
 	@echo "  make format           - Format code with ruff"
 	@echo "  make format-check     - Check formatting with ruff"
@@ -37,6 +38,9 @@ test-integration:
 
 test-e2e:
 	poetry run pytest -n auto tests/e2e
+
+test-mutation:
+	poetry run mutmut run
 
 lint:
 	poetry run ruff check src tests

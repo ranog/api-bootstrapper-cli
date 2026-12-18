@@ -23,6 +23,8 @@ SKILL_NAMES: tuple[str, ...] = (
     "api-bootstrapper-add-tool-support",
     "api-bootstrapper-add-project-profile",
     "api-bootstrapper-review-code",
+    "api-bootstrapper-pr-review",
+    "api-bootstrapper-post-implementation-review",
     "api-bootstrapper-prepare-pr",
     "api-bootstrapper-execute-task-universal",
 )
@@ -119,6 +121,16 @@ CODEX_INTERFACE: dict[str, dict[str, str]] = {
         "display_name": "API Bootstrapper Review Code",
         "short_description": "Perform technical code review focused on risks and regressions.",
         "default_prompt": "Use $api-bootstrapper-review-code to review this implementation before merge.",
+    },
+    "api-bootstrapper-pr-review": {
+        "display_name": "API Bootstrapper PR Review",
+        "short_description": "Review every PR comment and resolve justified findings.",
+        "default_prompt": "Use $api-bootstrapper-pr-review to review the PR for this branch, fix justified findings, reply on GitHub to unsupported comments, validate, and report. Do not commit or push.",
+    },
+    "api-bootstrapper-post-implementation-review": {
+        "display_name": "API Bootstrapper Post Implementation Review",
+        "short_description": "Audit completed changes and investigate Mutmut survivors.",
+        "default_prompt": "Use $api-bootstrapper-post-implementation-review to audit this completed implementation and its tests with targeted Mutmut. Fix justified gaps and report. Do not commit, push, or modify the PR.",
     },
     "api-bootstrapper-prepare-pr": {
         "display_name": "API Bootstrapper Prepare PR",

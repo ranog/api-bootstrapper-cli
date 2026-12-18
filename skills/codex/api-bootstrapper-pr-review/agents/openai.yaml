@@ -1,0 +1,4 @@
+interface:
+  display_name: "API Bootstrapper PR Review"
+  short_description: "Review every PR comment and resolve justified findings."
+  default_prompt: "Use $api-bootstrapper-pr-review to review the PR for this branch, fix justified findings, reply on GitHub to unsupported comments, validate, and report. Do not commit or push."
